@@ -599,6 +599,8 @@ final class GameModel {
                 }
                 effects.ring(x: 0, y: 0, tint: .unlock, from: 0.2, to: 1.4, life: 0.9)
                 openLock(at: time)
+                // The unlock title replaces any centre label ("MÜKEMMEL!", "KOMBO") from the last hit.
+                texts.removeAll { $0.angle == nil }
                 texts.append(FloatingText(text: String(localized: "KİLİT AÇILDI!"), style: .unlocked, angle: nil, born: time))
                 playSound(.unlock)
                 playSound(.levelCleared)
@@ -677,8 +679,8 @@ final class GameModel {
         case "newball":
             start(level: 8, mode: .new)
         case "daily":
-            progress.recordDaily(day: today() - 1, score: 3_200, stars: 3)
             progress.recordDaily(day: today() - 2, score: 2_900, stars: 2)
+            progress.recordDaily(day: today() - 1, score: 3_200, stars: 3)
         case "dailyplay":
             autoplay = true
             playDaily()
