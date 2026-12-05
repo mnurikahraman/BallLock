@@ -291,6 +291,9 @@ final class GameModel {
                 pendingOverlay = nil
                 if case .over = pending { playSound(.gameOver) }
             }
+            #if DEBUG
+            autoplayStep(at: time)
+            #endif
         }
         effects.update(dt: dt, now: time, using: &rng)
         texts.removeAll { time - $0.born > Self.textLifetime }
@@ -439,6 +442,64 @@ final class GameModel {
         }
         refreshHUD()
     }
+
+    #if DEBUG
+    @ObservationIgnored private var autoplay = false
+
+    /// Screenshot / demo states chosen with the `-scene <name>` launch argument. Debug builds only;
+    /// the sample records are kept in memory for display.
+    func applyDebugScene(_ name: String) {
+        progress.highScore = 12_460
+        progress.level = 8
+        progress.bestLevel = 8
+        progress.totalPops = 342
+        progress.bestCombo = 11
+        finishSplash()
+
+        switch name {
+        case "autoplay":
+            autoplay = true
+            start(level: 5, mode: .new)
+            touchDown(at: clock())
+        case "paused":
+            start(level: 4, mode: .new)
+            touchDown(at: clock())
+            pause()
+        case "cleared":
+            start(level: 3, mode: .new)
+            overlay = .cleared(LevelSummary(clearedLevel: 3, stars: 2, score: 2_840, bonus: 1_050, perfects: 4, balls: 6, bestCombo: 6))
+        case "over":
+            start(level: 7, mode: .new)
+            overlay = .over(RunSummary(score: 13_120, highScore: 13_120, level: 7, bestCombo: 9, isNewRecord: true))
+        case "settings":
+            openSheet(.settings)
+        case "records":
+            openSheet(.records)
+        default:
+            break
+        }
+        refreshHUD()
+    }
+
+    /// Plays perfectly by itself: taps as each ball reaches the needle and moves on after a clear.
+    private func autoplayStep(at time: Double) {
+        guard autoplay else { return }
+        if case .cleared = overlay {
+            continueFromOverlay()
+            touchDown(at: time)
+            return
+        }
+        guard session.phase == .playing, overlay == nil else { return }
+        let config = session.config
+        for ball in session.balls where ball.isAlive {
+            let d = session.signedDistance(to: ball)
+            if d <= config.perfectWindow * 0.5, d >= -config.hitWindow * 0.9 {
+                apply(session.tap(at: time), at: time)
+                return
+            }
+        }
+    }
+    #endif
 
     private func schedule(_ next: GameOverlay, at due: Double) {
         pendingOverlay = next

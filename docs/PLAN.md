@@ -49,6 +49,6 @@ Temel mekanik bilinen bir türden geliyor. App Store'da "kopya" sayılmamak içi
 | **0. Kurulum** | Klasör, CLAUDE.md, plan, prototip referansı | — | ✅ |
 | **1. Çekirdek** | `BallLockCore`: açı matematiği, LevelConfig, LevelGenerator, GameSession (durum makinesi, isabet/ıska, kombo, puan, can, bonus, yıldız), DemoPlayer, PlayerProgress; 36 test | Windows `swift test` | ✅ 2026-12-05 |
 | **2. iOS iskeleti** | `project.yml`, App, GameModel, Canvas ile kadran/top/ibre çizimi, dokunma, HUD, duraklat / bölüm bitti / oyun bitti pencereleri, kayıt, temel titreşim; GitHub Actions | macOS derlemesi | ✅ 2026-12-05 (Actions'ta derlendi; 5 uygulama + 36 çekirdek testi geçti; cihazda/simülatörde elle oynanmadı) |
-| **3. Cila** | Parçacık efektleri, sarsıntı, sesler (AVAudioEngine), titreşim, HUD, menü, pencereler, kayıt, açılış ekranı, Oswald fontu gömülü | Simülatör / cihaz | 🟡 Oswald fontu dışında yazıldı; derleme sonucu aşağıda |
+| **3. Cila** | Parçacık efektleri, sarsıntı, sesler (AVAudioEngine), titreşim, HUD, menü, pencereler, kayıt, açılış ekranı, Oswald fontu gömülü | Simülatör / cihaz | 🟡 Oswald fontu dışında bitti; Actions'ta derlendi (13 uygulama + 43 çekirdek testi geçti); elle oynanmadı |
 | **4. Özgünlük** | Bölüm 4'ten seçilen özellikler | Simülatör / cihaz | ⏳ |
 | **5. Mağaza** | Gelir modeli, Game Center, uygulama ikonu, gizlilik etiketi, ekran görüntüleri, TestFlight | TestFlight | ⏳ |

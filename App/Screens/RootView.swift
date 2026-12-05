@@ -45,7 +45,14 @@ struct RootView: View {
         .animation(Motion.overlay, value: model.overlay)
         .animation(Motion.overlay, value: model.sheet)
         .animation(.easeOut(duration: 0.5), value: model.screen)
-        .onAppear { model.setReduceMotion(reduceMotion) }
+        .onAppear {
+            model.setReduceMotion(reduceMotion)
+            #if DEBUG
+            if let scene = UserDefaults.standard.string(forKey: "scene") {
+                model.applyDebugScene(scene)
+            }
+            #endif
+        }
         .onChange(of: reduceMotion) { _, enabled in model.setReduceMotion(enabled) }
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { model.pause() }

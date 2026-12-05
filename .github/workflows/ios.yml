@@ -14,6 +14,10 @@ on:
         description: "Also build an unsigned simulator .app zip (for browser simulators such as Appetize.io)"
         type: boolean
         default: false
+      screenshots:
+        description: "Capture screenshots and a gameplay video in the simulator (Debug scenes)"
+        type: boolean
+        default: false
 
 concurrency:
   group: ios-${{ github.event_name }}-${{ github.ref }}
@@ -110,4 +114,73 @@ jobs:
           path: |
             BallLock-simulator.zip
             sim-build.log
+          retention-days: 14
+
+  screenshots:
+    name: Screenshots & gameplay video
+    needs: core
+    if: github.event_name == 'workflow_dispatch' && inputs.screenshots
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - name: Select latest Xcode
+        run: sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate project
+        run: xcodegen generate
+      - name: Boot an iPhone simulator
+        id: sim
+        run: |
+          UDID=$(xcrun simctl list devices available -j             | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | test("^iPhone 1[6-9] Pro$"))][-1].udid')
+          if [ -z "$UDID" ] || [ "$UDID" = "null" ]; then
+            UDID=$(xcrun simctl list devices available -j               | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone"))][-1].udid')
+          fi
+          xcrun simctl list devices available | grep "$UDID" || true
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+      - name: Build (Debug, simulator)
+        run: |
+          xcodebuild build -project BallLock.xcodeproj -scheme BallLock -configuration Debug             -destination "id=${{ steps.sim.outputs.udid }}" -derivedDataPath DD             CODE_SIGNING_ALLOWED=NO > build.log 2>&1 || { grep -E "error:" build.log; exit 1; }
+      - name: Capture screenshots and video
+        run: |
+          UDID=${{ steps.sim.outputs.udid }}
+          APP=$(ls -d DD/Build/Products/Debug-iphonesimulator/BallLock.app)
+          xcrun simctl install "$UDID" "$APP"
+          mkdir -p shots
+          shot() {
+            name=$1; wait=$2; shift 2
+            xcrun simctl terminate "$UDID" com.balllock.app 2>/dev/null || true
+            xcrun simctl launch "$UDID" com.balllock.app "$@" > /dev/null
+            sleep "$wait"
+            xcrun simctl io "$UDID" screenshot "shots/$name.png" > /dev/null
+          }
+          shot warmup 5 && rm shots/warmup.png
+          shot 01-splash 0.8
+          shot 02-menu 3 -scene menu
+          shot 03-game 2.5 -scene autoplay
+          shot 04-game 5.5 -scene autoplay
+          shot 05-paused 2 -scene paused
+          shot 06-cleared 2 -scene cleared
+          shot 07-gameover 2 -scene over
+          shot 08-settings 2 -scene settings
+          shot 09-records 2 -scene records
+          xcrun simctl terminate "$UDID" com.balllock.app 2>/dev/null || true
+          xcrun simctl launch "$UDID" com.balllock.app -scene autoplay > /dev/null
+          xcrun simctl io "$UDID" recordVideo --codec h264 --force gameplay.mp4 &
+          REC=$!
+          sleep 15
+          kill -INT $REC; wait $REC || true
+          ls -l shots gameplay.mp4
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: |
+            shots
+            gameplay.mp4
+            build.log
           retention-days: 14
