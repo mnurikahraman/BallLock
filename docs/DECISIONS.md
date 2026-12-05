@@ -30,6 +30,16 @@ SwiftUI'nin `Angle` tipiyle ad çakışmasını önlemek için yeniden adlandır
 - Bilinen sınırlama: bir parmak ekrandayken ikinci parmak yeni dokunma sayılmaz. Gerekirse Aşama 3'te UIKit dokunma köprüsüyle çözülür.
 - "Yeni rekor" rozeti, rekor o oyun (run) içinde kırıldıysa gösterilir. Prototipte yalnızca son bölümde kırılan rekor sayılıyordu.
 
+## 2026-12-05 — Aşama 3: sesler, efektler, ekranlar
+- **Sesler** prototipteki WebAudio tariflerinin birebir karşılığıdır. Osilatör, zarf, perde kayması ve band geçiren gürültü `BallLockCore/Synth` içinde saf Swift ile üretilir ve Windows'ta test edilir. Uygulama ilk kullanımda 21 sesi (15 kombo perdesi ve 6 efekt) PCM tampona çevirir ve 8 sesli bir `AVAudioPlayerNode` havuzunda çalar. Gerçek zamanlı ses iş parçacığında kod çalışmaz. Oturum `.ambient` kipindedir: sessiz düğmesine uyar ve oyuncunun müziğinin üstüne karışır.
+- **Efektler** (`DialEffects`) kadran birimleriyle (yarıçap 1) tutulur, böylece ekran boyutundan bağımsızdır. Parçacık sayısı en fazla 500'dür (prototipte 700). Sarsıntı, zamandan türetilen belirlenimci bir titremedir; bu sayede kare saf bir fonksiyon olarak kalır.
+- **Reduce Motion** açıkken sarsıntı kapanır, kırmızı flaş ve bölüm sonu halka parlaması yarıya iner, açılış ekranındaki dönme ve düğme nabzı durur.
+- **Titreşim** ayarı `sensoryFeedback(trigger:_:)` ile uygulanır: isabette hafif darbe, ıskada hata, bölüm sonunda başarı titreşimi.
+- **Reklam şeridi** prototipteki yer tutucuya rağmen eklenmedi; gelir modeli kararı bekleniyor.
+- **Oswald fontu** henüz yok, yerine sistemin dar kalın fontu (`.width(.condensed)`) kullanılıyor. Font dosyasını (SIL OFL lisanslı) indirip uygulamaya gömmek için kullanıcı onayı gerekiyor.
+- Ayarlardaki anahtarlar `Toggle` değil, prototipteki hap biçiminde özel düğmelerdir; erişilebilirlikte "anahtar" olarak duyurulur.
+- "Kayıtlardan devam" düğmesi "DEVAM ET · LEVEL n" biçimindedir. Böylece Türkçe ek uyumu sorunu ("2'DEN", "3'TEN") ortadan kalkar.
+
 ## Açık sorular (kullanıcı karar verecek)
 
 1. ~~En düşük iOS sürümü~~ → iOS 17 (karar verildi).

@@ -11,89 +11,200 @@ final class FakeClock {
 @MainActor
 @Suite("GameModel")
 struct GameModelTests {
-    private func makeModel(level: Int = 1, clock: FakeClock) -> (GameModel, ProgressStore) {
+    private struct Harness {
+        let model: GameModel
+        let store: ProgressStore
+        let sound: MutedSound
+        let clock: FakeClock
+    }
+
+    private func makeHarness(level: Int = 1, configure: (inout PlayerProgress) -> Void = { _ in }) -> Harness {
         let defaults = UserDefaults(suiteName: "balllock.tests.\(UUID().uuidString)")!
         let store = ProgressStore(defaults: defaults)
         var progress = PlayerProgress()
         progress.level = level
+        configure(&progress)
         store.save(progress)
-        return (GameModel(store: store, clock: { clock.now }), store)
+        let clock = FakeClock()
+        let sound = MutedSound()
+        let model = GameModel(store: store, sound: sound, clock: { clock.now })
+        return Harness(model: model, store: store, sound: sound, clock: clock)
     }
 
-    @Test func startsAtTheSavedLevel() {
-        let (model, _) = makeModel(level: 3, clock: FakeClock())
-        #expect(model.session.level == 3)
-        #expect(model.session.phase == .ready)
-        #expect(model.overlay == nil)
-        #expect(model.hud.level == 3 && model.hud.lives == 3)
+    /// Splash → menu → BAŞLA → first tap.
+    private func startedGame(level: Int = 1) -> Harness {
+        let h = makeHarness(level: level)
+        h.model.finishSplash()
+        h.model.play()
+        h.model.touchDown(at: h.clock.now)
+        return h
     }
+
+    // MARK: - Flow
+
+    @Test func splashLeadsToTheMenuShowingTheSavedLevel() {
+        let h = makeHarness(level: 4)
+        #expect(h.model.screen == .splash)
+        h.model.finishSplash()
+        #expect(h.model.screen == .menu)
+        #expect(h.model.hud.level == 4)
+        #expect(h.model.hud.ballsLeft == LevelConfig(level: 4).ballCount)
+        h.model.touchDown(at: 1000)
+        #expect(h.model.session.phase == .ready, "menu touches must not reach the game")
+    }
+
+    @Test func startContinuesFromTheSavedLevel() {
+        let h = makeHarness(level: 3)
+        h.model.finishSplash()
+        h.model.play()
+        #expect(h.model.screen == .game)
+        #expect(h.model.session.level == 3 && h.model.session.phase == .ready)
+        #expect(h.model.hud.lives == 3)
+    }
+
+    @Test func playFromLevelOneResetsTheContinueLevel() {
+        let h = makeHarness(level: 7)
+        h.model.finishSplash()
+        h.model.playFromLevelOne()
+        #expect(h.model.session.level == 1)
+        #expect(h.store.load().level == 1)
+    }
+
+    @Test func menuDemoKeepsMoving() {
+        let h = makeHarness()
+        h.model.finishSplash()
+        let start = h.model.demo.needleAngle
+        h.model.tick(to: 1000)
+        for k in 1...30 { h.model.tick(to: 1000 + Double(k) / 60) }
+        #expect(h.model.demo.needleAngle != start)
+        #expect(h.model.frame(at: 1000.5).readyLevel == nil)
+    }
+
+    // MARK: - Game
 
     @Test func threeEarlyTapsShowGameOverAfterADelay() {
-        let clock = FakeClock()
-        let (model, store) = makeModel(clock: clock)
-        model.touchDown(at: 1000)
-        #expect(model.session.phase == .playing)
+        let h = startedGame()
+        #expect(h.model.session.phase == .playing)
 
         for t in [1000.01, 1000.02, 1000.03] {
-            clock.now = t
-            model.touchDown(at: t)
+            h.clock.now = t
+            h.model.touchDown(at: t)
         }
-        #expect(model.session.phase == .over)
-        #expect(model.missCount == 3 && model.hud.lives == 0)
+        #expect(h.model.session.phase == .over)
+        #expect(h.model.missCount == 3 && h.model.hud.lives == 0)
+        #expect(h.sound.played.filter { $0 == .miss }.count == 3)
 
-        model.tick(to: 1000.5)
-        #expect(model.overlay == nil)
-        model.tick(to: 1000.7)
-        guard case let .over(summary)? = model.overlay else {
+        h.model.tick(to: 1000.5)
+        #expect(h.model.overlay == nil)
+        h.model.tick(to: 1000.7)
+        guard case let .over(summary)? = h.model.overlay else {
             Issue.record("Game over overlay was not shown")
             return
         }
         #expect(summary.level == 1 && summary.score == 0)
-        #expect(store.load().level == 1)
+        #expect(h.sound.played.last == .gameOver)
 
-        clock.now = 1001
-        model.continueFromOverlay()
-        #expect(model.overlay == nil)
-        #expect(model.session.phase == .ready && model.hud.lives == 3)
+        h.clock.now = 1001
+        h.model.continueFromOverlay()
+        #expect(h.model.overlay == nil)
+        #expect(h.model.session.phase == .ready && h.model.hud.lives == 3)
+    }
+
+    @Test func missesShakeUnlessReduceMotion() {
+        let h = startedGame()
+        h.clock.now = 1000.01
+        h.model.touchDown(at: 1000.01)
+        #expect(h.model.effects.shake == 1 && h.model.effects.redFlash == 1)
+
+        let calm = startedGame()
+        calm.model.setReduceMotion(true)
+        calm.clock.now = 1000.01
+        calm.model.touchDown(at: 1000.01)
+        #expect(calm.model.effects.shake == 0 && calm.model.effects.redFlash == 0.5)
     }
 
     @Test func touchesAreNeverJudgedInTheFuture() {
-        let clock = FakeClock()
-        let (model, _) = makeModel(clock: clock)
-        model.touchDown(at: 1000)
-        model.touchDown(at: 5000)
-        #expect(model.session.simTime == 1000)
+        let h = startedGame()
+        h.model.touchDown(at: 5000)
+        #expect(h.model.session.simTime == 1000)
     }
 
     @Test func pauseFreezesTheNeedleUntilResumed() {
-        let clock = FakeClock()
-        let (model, _) = makeModel(clock: clock)
-        model.touchDown(at: 1000)
-        model.tick(to: 1000.016)
-        model.pause()
-        #expect(model.overlay == .paused)
+        let h = startedGame()
+        h.model.tick(to: 1000.016)
+        h.model.pause()
+        #expect(h.model.overlay == .paused)
 
-        let needle = model.session.needleAngle
-        model.tick(to: 1005)
-        #expect(model.session.needleAngle == needle)
-        model.touchDown(at: 1005)
-        #expect(model.session.lives == 3)
+        let needle = h.model.session.needleAngle
+        h.model.tick(to: 1005)
+        #expect(h.model.session.needleAngle == needle)
+        h.model.touchDown(at: 1005)
+        #expect(h.model.session.lives == 3)
 
-        clock.now = 1010
-        model.continueFromOverlay()
-        #expect(model.overlay == nil)
-        model.tick(to: 1010.016)
-        #expect(abs(model.session.needleAngle - needle) < 0.05)
+        h.clock.now = 1010
+        h.model.continueFromOverlay()
+        #expect(h.model.overlay == nil)
+        h.model.tick(to: 1010.016)
+        #expect(abs(h.model.session.needleAngle - needle) < 0.05)
+    }
+
+    @Test func settingsFromPauseReturnToThePauseCard() {
+        let h = startedGame()
+        h.model.pause()
+        h.model.openSheet(.settings)
+        #expect(h.model.sheet == .settings && h.model.overlay == .paused)
+        h.model.touchDown(at: 1000)
+        #expect(h.model.session.lives == 3)
+        h.model.closeSheet()
+        #expect(h.model.sheet == nil && h.model.overlay == .paused)
+        h.model.goToMenu()
+        #expect(h.model.screen == .menu && h.model.overlay == nil)
     }
 
     @Test func frameExtrapolatesTheNeedleWithoutMutating() {
-        let clock = FakeClock()
-        let (model, _) = makeModel(clock: clock)
-        model.touchDown(at: 1000)
-        let before = model.session.needleAngle
-        let frame = model.frame(at: 1000.01)
-        #expect(abs(frame.needleAngle - (before + 0.01 * model.session.speed)) < 1e-9)
-        #expect(model.session.needleAngle == before)
+        let h = startedGame()
+        let before = h.model.session.needleAngle
+        let frame = h.model.frame(at: 1000.01)
+        #expect(abs(frame.needleAngle - (before + 0.01 * h.model.session.speed)) < 1e-9)
+        #expect(h.model.session.needleAngle == before)
         #expect(frame.balls.count == 4)
+    }
+
+    // MARK: - Settings
+
+    @Test func soundSettingSilencesAndPersists() {
+        let h = startedGame()
+        #expect(h.sound.played.contains(.start))
+        h.model.toggleSound()
+        #expect(!h.model.progress.soundOn && !h.store.load().soundOn)
+        let before = h.sound.played.count
+        h.clock.now = 1000.01
+        h.model.touchDown(at: 1000.01)
+        #expect(h.sound.played.count == before)
+    }
+
+    @Test func vibrationSettingPersists() {
+        let h = makeHarness()
+        h.model.toggleVibration()
+        #expect(!h.model.progress.vibrationOn && !h.store.load().vibrationOn)
+    }
+
+    @Test func resetNeedsTwoTapsAndKeepsSettings() {
+        let h = makeHarness(level: 9) { progress in
+            progress.highScore = 5000
+            progress.soundOn = false
+        }
+        h.model.finishSplash()
+        h.model.openSheet(.settings)
+        h.model.resetProgress()
+        #expect(h.model.resetArmed && h.model.progress.level == 9)
+        h.model.resetProgress()
+        #expect(h.model.resetDone)
+        #expect(h.model.progress.level == 1 && h.model.progress.highScore == 0)
+        #expect(h.model.progress.soundOn == false)
+        #expect(h.store.load().level == 1)
+        #expect(h.model.hud.level == 1)
+        h.model.closeSheet()
+        #expect(!h.model.resetArmed && !h.model.resetDone)
     }
 }

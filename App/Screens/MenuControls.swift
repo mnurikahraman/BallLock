@@ -1,0 +1,150 @@
+import SwiftUI
+
+/// Tutorial cards plus sound / start / records buttons under the menu dial.
+struct MenuControls: View {
+    let model: GameModel
+
+    var body: some View {
+        VStack(spacing: Spacing.m) {
+            ViewThatFits(in: .vertical) {
+                tutorial
+                Color.clear.frame(height: 0)
+            }
+
+            HStack(spacing: Spacing.m) {
+                RoundIconButton(
+                    systemImage: model.progress.soundOn ? "speaker.wave.2.fill" : "speaker.slash.fill",
+                    label: model.progress.soundOn ? Text("Sesi kapat") : Text("Sesi aç")
+                ) {
+                    model.toggleSound()
+                }
+
+                Button {
+                    model.play()
+                } label: {
+                    HStack(spacing: Spacing.m) {
+                        Image(systemName: "play.fill")
+                            .font(.title2)
+                        VStack(spacing: 0) {
+                            Text("BAŞLA")
+                                .font(.display(.largeTitle))
+                            if model.progress.level > 1 {
+                                Text("LEVEL \(model.progress.level)")
+                                    .font(.display(.footnote, weight: .semibold))
+                                    .opacity(0.75)
+                            }
+                        }
+                    }
+                }
+                .buttonStyle(StartButtonStyle())
+                .modifier(PulsingGlow())
+
+                RoundIconButton(systemImage: "trophy.fill", label: Text("Rekorlar")) {
+                    model.openSheet(.records)
+                }
+            }
+        }
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+    }
+
+    private var tutorial: some View {
+        HStack(alignment: .top, spacing: Spacing.xs) {
+            TutorialCard(icon: .tapStep, text: Text("1. İbre topa gelirken ") + Text("dokun!").foregroundStyle(Palette.gold))
+            Chevron()
+            TutorialCard(icon: .popStep, text: Text("2. Top patlar, ibre ") + Text("yön değiştirir!").foregroundStyle(Palette.gold))
+            Chevron()
+            TutorialCard(icon: .nextStep, text: Text("3. Diğer ") + Text("topu patlat!").foregroundStyle(Palette.gold))
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private struct TutorialCard: View {
+    let icon: DialIcon.Style
+    let text: Text
+
+    var body: some View {
+        VStack(spacing: Spacing.xs) {
+            DialIcon(style: icon)
+                .frame(height: 54)
+            text
+                .font(.display(.footnote, weight: .medium))
+                .foregroundStyle(Palette.ink)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, Spacing.xs)
+        .padding(.vertical, Spacing.s)
+        .background(RoundedRectangle(cornerRadius: 10).fill(Color(hex: 0x060A18, opacity: 0.88)))
+        .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color(hex: 0x34446E), lineWidth: 2))
+    }
+}
+
+private struct Chevron: View {
+    var body: some View {
+        Text(verbatim: "›")
+            .font(.display(.title2))
+            .foregroundStyle(Palette.gold)
+            .frame(maxHeight: .infinity)
+            .accessibilityHidden(true)
+    }
+}
+
+struct RoundIconButton: View {
+    let systemImage: String
+    let label: Text
+    let action: @MainActor () -> Void
+
+    var body: some View {
+        Button {
+            action()
+        } label: {
+            Image(systemName: systemImage)
+                .font(.title3.weight(.bold))
+                .foregroundStyle(.white)
+                .frame(width: 48, height: 48)
+                .background(
+                    Circle().fill(RadialGradient(colors: [Color(hex: 0x2B3D70), Color(hex: 0x0A1230)], center: UnitPoint(x: 0.35, y: 0.3), startRadius: 0, endRadius: 30))
+                )
+                .overlay(Circle().stroke(Color(hex: 0x6582C4), lineWidth: 2))
+                .shadow(color: Color(hex: 0x3C82FF).opacity(0.55), radius: 7)
+        }
+        .buttonStyle(PressScaleButtonStyle())
+        .accessibilityLabel(label)
+    }
+}
+
+struct PressScaleButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.scaleEffect(configuration.isPressed ? 0.92 : 1)
+    }
+}
+
+/// The big gold BAŞLA button.
+struct StartButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(Palette.goldInk)
+            .frame(maxWidth: 310, minHeight: 66)
+            .frame(maxWidth: .infinity)
+            .background(Capsule().fill(Palette.goldButton))
+            .overlay(Capsule().stroke(Color(hex: 0xFFEAA6), lineWidth: 3))
+            .scaleEffect(configuration.isPressed ? 0.96 : 1)
+    }
+}
+
+/// Slow breathing glow behind the start button (off with Reduce Motion).
+struct PulsingGlow: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var bright = false
+
+    func body(content: Content) -> some View {
+        content
+            .shadow(color: Color(hex: 0xFFAA00).opacity(bright ? 0.85 : 0.55), radius: bright ? 20 : 13)
+            .onAppear {
+                guard !reduceMotion else { return }
+                withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) { bright = true }
+            }
+    }
+}

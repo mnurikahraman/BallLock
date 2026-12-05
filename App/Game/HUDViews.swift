@@ -2,10 +2,10 @@ import BallLockCore
 import SwiftUI
 
 struct HUDView: View {
-    let hud: GameHUD
-    let onPause: @MainActor () -> Void
+    let model: GameModel
 
     var body: some View {
+        let hud = model.hud
         VStack(spacing: Spacing.s) {
             HStack(spacing: Spacing.s) {
                 StatPanel(title: "TOP", value: "\(hud.ballsLeft)", glow: Palette.red)
@@ -13,21 +13,19 @@ struct HUDView: View {
                 StatPanel(title: "REKOR", value: hud.highScore.formatted(), glow: Palette.blue, valueColor: Palette.gold)
             }
             HStack {
-                LivesView(lives: hud.lives)
-                Spacer()
-                Button {
-                    onPause()
-                } label: {
-                    Image(systemName: "pause.fill")
-                        .font(.title3.weight(.bold))
-                        .foregroundStyle(.white)
-                        .frame(width: 48, height: 48)
-                        .background(Circle().fill(Palette.panel))
-                        .overlay(Circle().stroke(Palette.panelEdge, lineWidth: 2))
-                        .shadow(color: Palette.blue.opacity(0.55), radius: 7)
+                if model.screen == .game {
+                    LivesView(lives: hud.lives)
+                    Spacer()
+                    RoundIconButton(systemImage: "pause.fill", label: Text("Duraklat")) {
+                        model.buttonClick()
+                        model.pause()
+                    }
+                } else {
+                    Spacer()
+                    RoundIconButton(systemImage: "gearshape.fill", label: Text("Ayarlar")) {
+                        model.openSheet(.settings)
+                    }
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel(Text("Duraklat"))
             }
         }
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
@@ -56,13 +54,17 @@ struct StatPanel: View {
         .frame(maxWidth: .infinity, minHeight: 58)
         .background(
             RoundedRectangle(cornerRadius: Radius.panel)
-                .fill(LinearGradient(colors: [Palette.panel, Palette.panelDeep], startPoint: .top, endPoint: .bottom))
+                .fill(
+                    highlighted
+                        ? LinearGradient(colors: [Color(hex: 0x3A1408), Color(hex: 0x160A06)], startPoint: .top, endPoint: .bottom)
+                        : LinearGradient(colors: [Palette.panel, Palette.panelDeep], startPoint: .top, endPoint: .bottom)
+                )
         )
         .overlay(
             RoundedRectangle(cornerRadius: Radius.panel)
                 .stroke(highlighted ? Palette.gold : Palette.panelEdge, lineWidth: 2)
         )
-        .shadow(color: (highlighted ? Color.orange : glow).opacity(0.35), radius: 8)
+        .shadow(color: (highlighted ? Color.orange : glow).opacity(highlighted ? 0.7 : 0.35), radius: highlighted ? 11 : 8)
         .accessibilityElement(children: .combine)
     }
 }
@@ -81,6 +83,7 @@ struct LevelBadge: View {
                     LinearGradient(colors: [Color(hex: 0xFFF6B0), Palette.gold, Color(hex: 0xFF9F00)], startPoint: .top, endPoint: .bottom)
                 )
                 .shadow(color: Color(hex: 0xFFBE00).opacity(0.55), radius: 6)
+                .contentTransition(.numericText())
         }
         .frame(minWidth: 88, minHeight: 72)
         .padding(.horizontal, Spacing.s)

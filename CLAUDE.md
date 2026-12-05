@@ -8,7 +8,7 @@ Claude Code bu dosyayı her oturumda okur. Kısa tutulur; ayrıntılar `docs/` a
 
 Çıkış noktası, çalışan HTML5 prototipi: [reference/ball-lock-prototype.html](reference/ball-lock-prototype.html). iOS sürümü bu prototipin **davranışını** temel alır ama kendi kimliğini ve farklarını geliştirir (bkz. `docs/PLAN.md` → "Özgünlük").
 
-**Durum (2026-12-05):** Aşama 1 bitti: `BallLockCore` (oyun kuralları), 36 test Windows'ta geçiyor (Swift 6.4.3). Aşama 2 (oynanabilir tek ekran iOS uygulaması + `.github/workflows/ios.yml`) yazıldı ama **macOS'ta henüz derlenmedi**. Git deposu açılmadı.
+**Durum (2026-12-05):** Aşama 1 bitti: `BallLockCore` (oyun kuralları), 36 test Windows'ta geçiyor (Swift 6.4.3). Aşama 2 bitti: oynanabilir tek ekran iOS uygulaması GitHub Actions'ta derlendi, 5 uygulama testi geçti. Aşama 3 (efektler, sesler, açılış, menü, ayarlar, rekorlar) yazıldı; Oswald fontu indirilmedi (izin bekliyor). Oyun henüz bir insan tarafından simülatörde/cihazda oynanmadı. Depo: `github.com/mnurikahraman/BallLock` (özel).
 
 ## Çalışma sözleşmesi
 
@@ -26,7 +26,7 @@ Claude Code bu dosyayı her oturumda okur. Kısa tutulur; ayrıntılar `docs/` a
 | Platform | iPhone, dikey; en düşük iOS sürümü `docs/DECISIONS.md`'de |
 | Oyun ekranı | SwiftUI `TimelineView(.animation)` + `Canvas` (SpriteKit yok) |
 | Menü / pencereler | SwiftUI |
-| Ses | `AVAudioEngine` ile kodla üretilen sesler (prototipteki gibi, ses dosyası yok) |
+| Ses | Sesler `BallLockCore/Synth` ile kodla üretilir (prototipteki WebAudio tarifleri), uygulama `AVAudioEngine` ile çalar; ses dosyası yok |
 | Titreşim | SwiftUI `sensoryFeedback` / `UIImpactFeedbackGenerator` |
 | Kalıcılık | `UserDefaults` (Codable kayıt) |
 | Test | Swift Testing (`import Testing`) |

@@ -1,20 +1,26 @@
 import SwiftUI
 
-/// Pause, level-cleared and game-over cards.
-struct GameOverlayView: View {
-    let overlay: GameOverlay
-    let onContinue: @MainActor () -> Void
-    let onRestart: @MainActor () -> Void
+/// Dimmed backdrop + neon-edged card shared by every overlay.
+struct OverlayCard<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    private var stack: some View {
+        VStack(spacing: Spacing.m) {
+            content
+        }
+        .padding(Spacing.xl)
+    }
 
     var body: some View {
         ZStack {
             Color.black.opacity(0.62)
                 .ignoresSafeArea()
 
-            VStack(spacing: Spacing.m) {
-                content
+            // Scroll only when the card does not fit (large Dynamic Type, small phones).
+            ViewThatFits(in: .vertical) {
+                stack
+                ScrollView { stack }
             }
-            .padding(Spacing.xl)
             .frame(maxWidth: 360)
             .background(
                 RoundedRectangle(cornerRadius: Radius.overlay)
@@ -31,61 +37,214 @@ struct GameOverlayView: View {
             .padding(Spacing.xl)
         }
     }
+}
 
-    @ViewBuilder
-    private var content: some View {
-        switch overlay {
-        case .paused:
-            Text("DURAKLATILDI")
-                .font(.display(.largeTitle))
-                .foregroundStyle(Palette.ink)
-            Button("DEVAM ET") { onContinue() }
-                .buttonStyle(PrimaryButtonStyle())
-            Button("BÖLÜMÜ YENİDEN BAŞLAT") { onRestart() }
+/// Pause, level-cleared and game-over cards.
+struct GameOverlayView: View {
+    let overlay: GameOverlay
+    let model: GameModel
+
+    var body: some View {
+        OverlayCard {
+            switch overlay {
+            case .paused:
+                Text("DURAKLATILDI")
+                    .font(.display(.largeTitle))
+                    .foregroundStyle(Palette.ink)
+                Text("Level \(model.hud.level) · Skor \(model.hud.score.formatted())")
+                    .font(.display(.headline, weight: .medium))
+                    .foregroundStyle(Palette.mute)
+                Button("DEVAM ET") { model.continueFromOverlay() }
+                    .buttonStyle(PrimaryButtonStyle())
+                Button("BÖLÜMÜ YENİDEN BAŞLAT") { model.restartLevel() }
+                    .buttonStyle(SecondaryButtonStyle())
+                Button("AYARLAR") { model.openSheet(.settings) }
+                    .buttonStyle(SecondaryButtonStyle())
+                Button("ANA MENÜ") {
+                    model.buttonClick()
+                    model.goToMenu()
+                }
                 .buttonStyle(SecondaryButtonStyle())
 
-        case let .cleared(summary):
-            Text("BÖLÜM TAMAMLANDI!")
-                .font(.display(.title))
-                .foregroundStyle(Palette.gold)
-                .multilineTextAlignment(.center)
-            Text("Level \(summary.clearedLevel + 1) kilidi açıldı")
-                .font(.display(.headline, weight: .medium))
-                .foregroundStyle(Palette.mute)
-            StarsView(stars: summary.stars)
-            StatGrid(items: [
-                ("Skor", summary.score.formatted()),
-                ("Bölüm bonusu", "+" + summary.bonus.formatted()),
-                ("Mükemmel", "\(summary.perfects)/\(summary.balls)"),
-                ("En iyi kombo", "x\(summary.bestCombo)"),
-            ])
-            Button("SONRAKİ BÖLÜM") { onContinue() }
-                .buttonStyle(PrimaryButtonStyle())
+            case let .cleared(summary):
+                Text("BÖLÜM TAMAMLANDI!")
+                    .font(.display(.title))
+                    .foregroundStyle(Palette.gold)
+                    .shadow(color: Palette.gold.opacity(0.6), radius: 10)
+                    .multilineTextAlignment(.center)
+                Text("Level \(summary.clearedLevel + 1) kilidi açıldı")
+                    .font(.display(.headline, weight: .medium))
+                    .foregroundStyle(Palette.mute)
+                StarsView(stars: summary.stars)
+                StatGrid(items: [
+                    ("Skor", summary.score.formatted()),
+                    ("Bölüm bonusu", "+" + summary.bonus.formatted()),
+                    ("Mükemmel", "\(summary.perfects)/\(summary.balls)"),
+                    ("En iyi kombo", "x\(summary.bestCombo)"),
+                ])
+                Button("SONRAKİ BÖLÜM ▶") { model.continueFromOverlay() }
+                    .buttonStyle(PrimaryButtonStyle())
+                Button("ANA MENÜ") {
+                    model.buttonClick()
+                    model.goToMenu()
+                }
+                .buttonStyle(SecondaryButtonStyle())
 
-        case let .over(summary):
-            Text("OYUN BİTTİ")
-                .font(.display(.largeTitle))
-                .foregroundStyle(Palette.miss)
-            Text("Canların tükendi")
-                .font(.display(.headline, weight: .medium))
-                .foregroundStyle(Palette.mute)
-            if summary.isNewRecord {
-                Text("YENİ REKOR!")
-                    .font(.display(.headline))
-                    .foregroundStyle(Palette.goldInk)
-                    .padding(.horizontal, Spacing.l)
-                    .padding(.vertical, Spacing.xs)
-                    .background(Capsule().fill(Palette.goldButton))
+            case let .over(summary):
+                Text("OYUN BİTTİ")
+                    .font(.display(.largeTitle))
+                    .foregroundStyle(Palette.miss)
+                    .shadow(color: Palette.miss.opacity(0.6), radius: 10)
+                Text("Canların tükendi")
+                    .font(.display(.headline, weight: .medium))
+                    .foregroundStyle(Palette.mute)
+                if summary.isNewRecord {
+                    NewRecordBadge()
+                }
+                StatGrid(items: [
+                    ("Skor", summary.score.formatted()),
+                    ("Rekor", summary.highScore.formatted()),
+                    ("Ulaşılan level", "\(summary.level)"),
+                    ("En iyi kombo", "x\(summary.bestCombo)"),
+                ])
+                Button("TEKRAR DENE") { model.continueFromOverlay() }
+                    .buttonStyle(PrimaryButtonStyle())
+                Button("ANA MENÜ") {
+                    model.buttonClick()
+                    model.goToMenu()
+                }
+                .buttonStyle(SecondaryButtonStyle())
             }
-            StatGrid(items: [
-                ("Skor", summary.score.formatted()),
-                ("Rekor", summary.highScore.formatted()),
-                ("Ulaşılan level", "\(summary.level)"),
-                ("En iyi kombo", "x\(summary.bestCombo)"),
-            ])
-            Button("TEKRAR DENE") { onContinue() }
-                .buttonStyle(PrimaryButtonStyle())
         }
+    }
+}
+
+/// Settings and records cards.
+struct SheetView: View {
+    let sheet: MenuSheet
+    let model: GameModel
+
+    var body: some View {
+        OverlayCard {
+            switch sheet {
+            case .settings:
+                Text("AYARLAR")
+                    .font(.display(.largeTitle))
+                    .foregroundStyle(Palette.ink)
+                VStack(spacing: 0) {
+                    SettingRow(title: "Ses efektleri") {
+                        SwitchButton(isOn: model.progress.soundOn, label: Text("Ses efektleri")) { model.toggleSound() }
+                    }
+                    SettingRow(title: "Titreşim") {
+                        SwitchButton(isOn: model.progress.vibrationOn, label: Text("Titreşim")) { model.toggleVibration() }
+                    }
+                    SettingRow(title: "İlerleme") {
+                        Text("Level \(model.progress.level)")
+                            .foregroundStyle(Palette.mute)
+                    }
+                }
+                Button {
+                    model.resetProgress()
+                } label: {
+                    if model.resetDone {
+                        Text("SIFIRLANDI ✓")
+                    } else if model.resetArmed {
+                        Text("EMİN MİSİN? TEKRAR DOKUN")
+                    } else {
+                        Text("İLERLEMEYİ SIFIRLA")
+                    }
+                }
+                .buttonStyle(DangerButtonStyle())
+                .disabled(model.resetDone)
+                Button("TAMAM") { model.closeSheet() }
+                    .buttonStyle(PrimaryButtonStyle())
+
+            case .records:
+                Text("REKORLAR")
+                    .font(.display(.largeTitle))
+                    .foregroundStyle(Palette.gold)
+                    .shadow(color: Palette.gold.opacity(0.6), radius: 10)
+                StatGrid(items: [
+                    ("Rekor", model.progress.highScore.formatted()),
+                    ("En iyi level", "\(model.progress.bestLevel)"),
+                    ("Patlatılan top", model.progress.totalPops.formatted()),
+                    ("En iyi kombo", "x\(model.progress.bestCombo)"),
+                ])
+                Button("DEVAM ET · LEVEL \(model.progress.level)") { model.play() }
+                    .buttonStyle(PrimaryButtonStyle())
+                if model.progress.level > 1 {
+                    Button("LEVEL 1'DEN BAŞLA") { model.playFromLevelOne() }
+                        .buttonStyle(SecondaryButtonStyle())
+                }
+                Button("KAPAT") { model.closeSheet() }
+                    .buttonStyle(SecondaryButtonStyle())
+            }
+        }
+    }
+}
+
+/// The prototype's pill switch, drawn as a button so it can call the model directly.
+private struct SwitchButton: View {
+    let isOn: Bool
+    let label: Text
+    let action: @MainActor () -> Void
+
+    var body: some View {
+        Button {
+            action()
+        } label: {
+            Capsule()
+                .fill(isOn ? AnyShapeStyle(LinearGradient(colors: [Color(hex: 0x1FB6FF), Palette.cyan], startPoint: .leading, endPoint: .trailing)) : AnyShapeStyle(Color(hex: 0x2A3456)))
+                .frame(width: 58, height: 32)
+                .overlay(alignment: isOn ? .trailing : .leading) {
+                    Circle().fill(.white).frame(width: 24, height: 24).padding(4)
+                }
+                .frame(minWidth: 58, minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .animation(.easeOut(duration: 0.2), value: isOn)
+        .accessibilityLabel(label)
+        .accessibilityValue(isOn ? Text("Açık") : Text("Kapalı"))
+        .accessibilityAddTraits(.isToggle)
+    }
+}
+
+private struct SettingRow<Trailing: View>: View {
+    let title: LocalizedStringKey
+    @ViewBuilder let trailing: Trailing
+
+    var body: some View {
+        HStack(spacing: Spacing.m) {
+            Text(title)
+                .foregroundStyle(Palette.ink)
+            Spacer()
+            trailing
+        }
+        .font(.display(.title3, weight: .medium))
+        .frame(minHeight: 52)
+        .overlay(alignment: .bottom) {
+            Rectangle().fill(Color(hex: 0x1D2A50)).frame(height: 1)
+        }
+    }
+}
+
+private struct NewRecordBadge: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var grow = false
+
+    var body: some View {
+        Text("YENİ REKOR!")
+            .font(.display(.headline))
+            .foregroundStyle(Palette.goldInk)
+            .padding(.horizontal, Spacing.l)
+            .padding(.vertical, Spacing.xs)
+            .background(Capsule().fill(LinearGradient(colors: [Palette.gold, Color(hex: 0xFF8A00)], startPoint: .leading, endPoint: .trailing)))
+            .scaleEffect(grow ? 1.08 : 1)
+            .onAppear {
+                guard !reduceMotion else { return }
+                withAnimation(.easeInOut(duration: 0.5).repeatForever(autoreverses: true)) { grow = true }
+            }
     }
 }
 

@@ -32,6 +32,7 @@ struct DialFrame: Sendable {
     /// Non-nil while waiting for the first tap: shows "LEVEL n / DOKUN VE BAŞLA".
     let readyLevel: Int?
     let texts: [TextSprite]
+    let effects: DialEffects
     let time: Double
 }
 
@@ -43,16 +44,28 @@ enum DialRenderer {
         let radius = max(40, min(size.width * 0.41, size.height * 0.43))
         let geometry = Geometry(center: center, radius: radius)
 
-        drawFace(geometry, in: &context)
-        drawHalo(geometry, in: &context)
-        drawRing(geometry, in: &context)
-        drawTicks(geometry, in: &context)
-        drawBalls(frame, geometry, in: &context)
-        drawNeedle(frame, geometry, in: &context)
-        drawTexts(frame, geometry, in: &context)
-        if let level = frame.readyLevel {
-            drawReady(level: level, time: frame.time, geometry, in: &context)
+        var scene = context
+        let shake = frame.effects.shake
+        if shake > 0 {
+            // Deterministic jitter from the clock keeps the frame a pure function of its inputs.
+            let magnitude = shake * radius * 0.05
+            scene.translateBy(x: sin(frame.time * 91.3) * magnitude * 0.5, y: cos(frame.time * 77.7) * magnitude * 0.5)
         }
+
+        drawFace(geometry, in: &scene)
+        drawHalo(geometry, in: &scene)
+        drawRing(geometry, in: &scene)
+        drawTicks(geometry, in: &scene)
+        drawRingFlash(frame.effects.ringFlash, geometry, in: &scene)
+        drawBalls(frame, geometry, in: &scene)
+        drawMissMarks(frame.effects.missMarks, geometry, in: &scene)
+        drawNeedle(frame, geometry, in: &scene)
+        drawEffects(frame.effects, geometry, in: &scene)
+        drawTexts(frame, geometry, in: &scene)
+        if let level = frame.readyLevel {
+            drawReady(level: level, time: frame.time, geometry, in: &scene)
+        }
+        drawRedFlash(frame.effects.redFlash, geometry, size: size, in: &context)
     }
 
     private struct Geometry {
@@ -237,6 +250,111 @@ enum DialRenderer {
             layer.addFilter(.shadow(color: tint, radius: r * 0.035))
             layer.stroke(circle(c, hub * 0.82), with: .color(tint), lineWidth: 2)
         }
+    }
+
+    // MARK: - Effects
+
+    private static let sparkColors: [Color] = [
+        Color(hex: 0xFFF6C0), Color(hex: 0xFFD23F), Color(hex: 0xFF9A1F),
+        Color(hex: 0xFF5A1F), Color(hex: 0xFF2A2A), .white,
+    ]
+
+    private static func ringColor(_ tint: DialEffects.RingTint) -> Color {
+        switch tint {
+        case .hit: Color(hex: 0xFF9A3A)
+        case .perfect: Color(hex: 0xFFE680)
+        case .burst: Color(hex: 0x7FD8FF)
+        case .unlock: Palette.gold
+        }
+    }
+
+    private static func drawRingFlash(_ flash: Double, _ g: Geometry, in context: inout GraphicsContext) {
+        guard flash > 0 else { return }
+        var layer = context
+        layer.blendMode = .plusLighter
+        layer.opacity = flash
+        layer.addFilter(.shadow(color: Color(hex: 0x7FD8FF), radius: g.radius * 0.18))
+        let r = g.radius * (1 + (1 - flash) * 0.04)
+        layer.stroke(circle(g.center, r), with: .color(.white), lineWidth: g.radius * 0.06)
+    }
+
+    private static func drawMissMarks(_ marks: [DialEffects.MissMark], _ g: Geometry, in context: inout GraphicsContext) {
+        for mark in marks {
+            var layer = context
+            layer.opacity = min(1, mark.remaining * 2)
+            let p = g.point(mark.angle, g.radius)
+            layer.stroke(circle(p, g.ballRadius * (1.4 + (0.7 - mark.remaining))), with: .color(Color(hex: 0xFF2A2A)), lineWidth: 3)
+        }
+    }
+
+    private static func drawEffects(_ fx: DialEffects, _ g: Geometry, in context: inout GraphicsContext) {
+        var light = context
+        light.blendMode = .plusLighter
+        let r = g.radius
+        func point(_ x: Double, _ y: Double) -> CGPoint {
+            CGPoint(x: g.center.x + CGFloat(x) * r, y: g.center.y + CGFloat(y) * r)
+        }
+
+        for glow in fx.glows {
+            let k = 1 - glow.age / DialEffects.Glow.life
+            let size = g.ballRadius * 9 * CGFloat(glow.scale) * CGFloat(0.6 + 0.4 * (1 - k))
+            let p = point(glow.x, glow.y)
+            var layer = light
+            layer.opacity = k
+            layer.fill(
+                circle(p, size / 2),
+                with: .radialGradient(
+                    Gradient(stops: [
+                        .init(color: Color(hex: 0xFFFFEB), location: 0),
+                        .init(color: Color(hex: 0xFFD25A, opacity: 0.85), location: 0.2),
+                        .init(color: Color(hex: 0xFF5A1E, opacity: 0.3), location: 0.5),
+                        .init(color: Color(hex: 0xFF2800, opacity: 0), location: 1),
+                    ]),
+                    center: p,
+                    startRadius: 0,
+                    endRadius: size / 2
+                )
+            )
+        }
+
+        for particle in fx.particles {
+            var spark = Path()
+            let p = point(particle.x, particle.y)
+            spark.move(to: p)
+            spark.addLine(to: point(particle.x - particle.vx * 0.035, particle.y - particle.vy * 0.035))
+            var layer = light
+            layer.opacity = 1 - particle.age / particle.life
+            layer.stroke(
+                spark,
+                with: .color(sparkColors[particle.colorIndex % sparkColors.count]),
+                style: StrokeStyle(lineWidth: particle.width, lineCap: .round)
+            )
+        }
+
+        for ring in fx.rings {
+            let t = ring.age / ring.life
+            let eased = 1 - pow(1 - t, 3)
+            var layer = light
+            layer.opacity = 1 - t
+            layer.stroke(
+                circle(point(ring.x, ring.y), CGFloat(ring.from + (ring.to - ring.from) * eased) * r),
+                with: .color(ringColor(ring.tint)),
+                lineWidth: max(1, 4 * (1 - t))
+            )
+        }
+    }
+
+    private static func drawRedFlash(_ flash: Double, _ g: Geometry, size: CGSize, in context: inout GraphicsContext) {
+        guard flash > 0 else { return }
+        context.fill(
+            Path(CGRect(origin: .zero, size: size)),
+            with: .radialGradient(
+                Gradient(colors: [Color(hex: 0xFF0000, opacity: 0), Color(hex: 0xFF1414, opacity: 0.45 * flash)]),
+                center: g.center,
+                startRadius: g.radius * 0.6,
+                endRadius: max(size.width, size.height) * 0.75
+            )
+        )
     }
 
     // MARK: - Labels

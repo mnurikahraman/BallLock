@@ -4,7 +4,7 @@ import SwiftUI
 struct BallLockApp: App {
     var body: some Scene {
         WindowGroup {
-            GameScreen()
+            RootView()
                 .preferredColorScheme(.dark)
                 .statusBarHidden()
         }
