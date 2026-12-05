@@ -1,0 +1,39 @@
+# Karar günlüğü
+
+## 2026-12-05 — Platform: iOS, SwiftUI
+Kullanıcı iOS + SwiftUI'yi seçti. Oyun ekranı SpriteKit yerine `TimelineView(.animation)` + `Canvas` ile çizilir. Gerekçe: sahne basit (bir çember, en fazla 9 top, bir ibre, parçacıklar). Prototip de tek bir 2D canvas kullanıyor. Böylece tek UI teknolojisi kalır ve ek bağımlılık gerekmez.
+
+## 2026-12-05 — Oyun kuralları saf Swift paketinde
+Kurallar `Packages/BallLockCore` içinde tutulur. Saat ve rastgelelik dışarıdan verilir. Gerekçe: geliştirme Windows'ta yapılıyor, bu paket burada `swift test` ile doğrulanabiliyor. Ayrıca kare hızından bağımsız, deterministik testler yazılabiliyor.
+
+## 2026-12-05 — Çekirdek API: olay listesi döndüren değer tipi
+`GameSession` bir `struct`'tır. `tap(at:)` ve `advance(to:)` bir `[GameEvent]` listesi döndürür: `started`, `hit`, `miss(early/late/passed)`, `levelCleared`, `gameOver`. Uygulama efekt, ses ve titreşimi bu olaylardan üretir; kurallar görselden habersizdir. Bölüm düzeni `LevelLayout` (açılar + yön) olarak dışarıdan da verilebilir. Bu, testleri ve ileride elle tasarlanacak bölümleri ya da günlük kilidi (tohumlu `SeededGenerator`) mümkün kılar.
+
+Prototipten bilerek korunan davranışlar:
+- `advance` bir çağrıda en fazla 0,05 sn ilerler. Takılan karelerde kalan süre atlanır, ibre ışınlanmaz.
+- Dokunma en fazla 34 ms geriye alınarak değerlendirilir. Dokunmanın kendisi ibreyi ilerletirken "KAÇTI" kontrolü yapmaz.
+- İbreden 1,2 radyandan daha geride kalan top "kaçtı" sayılmaz.
+
+Prototipten farkı: menüdeki demo, topun büyüme animasyonunu kendi `elapsed` sayacından hesaplar (`spawnProgress`). Sonuç prototiple aynıdır.
+
+## 2026-12-05 — iOS 17 ve GitHub Actions
+Kullanıcı en düşük sürüm olarak **iOS 17**'yi ve derleme için **GitHub Actions**'ı seçti. Uygulama `macos-26` üzerinde Xcode 26 ile derlenir. Çekirdek paket Linux'ta (`swift:6.2`) test edilir. Elle tetiklenen `simulator_app` seçeneği, Mac olmadan tarayıcıda denemek için imzasız bir simülatör `.app` zip'i üretir.
+
+## 2026-12-05 — Çekirdekteki `Angle` → `DialMath`
+SwiftUI'nin `Angle` tipiyle ad çakışmasını önlemek için yeniden adlandırıldı.
+
+## 2026-12-05 — Kare çizimi ve dokunma (Aşama 2)
+- Kadran `TimelineView(.animation)` + `Canvas` ile çizilir. Kural simülasyonu `onChange(of: zaman)` içinde `GameModel.tick` ile ilerler.
+- Çizim bir değer anlık görüntüsünden (`DialFrame`) yapılır. İbre, son simülasyon anından o karenin zamanına kadar ileri hesaplanır (en fazla `maxStep`). Böylece ekran, dokunmayı değerlendiren saatin bir kare gerisinde kalmaz ve `Canvas` modele dokunmaz.
+- Kare başına değişen durum `@ObservationIgnored` tutulur. SwiftUI görünümleri yalnızca HUD ya da pencere değişince yeniden çizilir.
+- Dokunma, parmak ekrana **değdiği an** sayılır (`DragGesture(minimumDistance: 0)`'ın ilk `onChanged` çağrısı). Zaman damgası olarak `value.time` kullanılır. Hem kareler hem dokunmalar `Date.timeIntervalSinceReferenceDate` ölçeğindedir. Gelecek zamanlı dokunma şimdiki zamana kısılır.
+- Bilinen sınırlama: bir parmak ekrandayken ikinci parmak yeni dokunma sayılmaz. Gerekirse Aşama 3'te UIKit dokunma köprüsüyle çözülür.
+- "Yeni rekor" rozeti, rekor o oyun (run) içinde kırıldıysa gösterilir. Prototipte yalnızca son bölümde kırılan rekor sayılıyordu.
+
+## Açık sorular (kullanıcı karar verecek)
+
+1. ~~En düşük iOS sürümü~~ → iOS 17 (karar verildi).
+2. **Gelir modeli:** reklam (prototipte yer tutucu var; üçüncü taraf SDK ve ATT izni gerekir), tek seferlik "reklamsız" satın alımı, ya da tamamen ücretsiz?
+3. **Oyun adı:** "BALL LOCK" kalacak mı? App Store'da ad çakışması kontrol edilmeli.
+4. **Özgünlük özellikleri:** `PLAN.md` bölüm 4'teki adaylardan hangileri?
+5. ~~Derleme~~ → GitHub Actions (karar verildi). Depo görünürlüğü (özel / herkese açık) henüz seçilmedi.

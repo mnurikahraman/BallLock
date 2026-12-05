@@ -1,0 +1,113 @@
+name: iOS build & test
+
+# macOS minutes are expensive on private repos, so macOS jobs only run when
+# Swift/project files change; docs-only pushes run nothing.
+on:
+  push:
+    branches: [main]
+    paths: ["App/**", "AppTests/**", "Packages/**", "project.yml", ".github/workflows/**"]
+  pull_request:
+    paths: ["App/**", "AppTests/**", "Packages/**", "project.yml", ".github/workflows/**"]
+  workflow_dispatch:
+    inputs:
+      simulator_app:
+        description: "Also build an unsigned simulator .app zip (for browser simulators such as Appetize.io)"
+        type: boolean
+        default: false
+
+concurrency:
+  group: ios-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  core:
+    name: BallLockCore (swift test)
+    # Pure-Swift package: Linux runners are much cheaper than macOS.
+    runs-on: ubuntu-latest
+    container: swift:6.2
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - name: Toolchain
+        run: swift --version
+      - name: Test core package
+        working-directory: Packages/BallLockCore
+        run: swift test
+
+  app:
+    name: iOS app (build + tests)
+    needs: core
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - name: Select latest Xcode
+        run: sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate project
+        run: xcodegen generate
+      - name: Pick an iPhone simulator
+        id: sim
+        run: |
+          UDID=$(xcrun simctl list devices available -j \
+            | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone"))][-1].udid')
+          echo "Using simulator $UDID"
+          xcrun simctl list devices available | grep "$UDID" || true
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+      - name: Build & test
+        run: |
+          status=0
+          xcodebuild test \
+            -project BallLock.xcodeproj \
+            -scheme BallLock \
+            -destination "id=${{ steps.sim.outputs.udid }}" \
+            -resultBundlePath TestResults.xcresult \
+            CODE_SIGNING_ALLOWED=NO > xcodebuild.log 2>&1 || status=$?
+          grep -E "error:|warning: .*/(App|AppTests)/|✔|✘|BUILD|TEST" xcodebuild.log || true
+          echo "xcodebuild exit status: $status"
+          exit $status
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-build-logs
+          path: |
+            xcodebuild.log
+            TestResults.xcresult
+          retention-days: 7
+
+  simulator-app:
+    name: Simulator app (zip)
+    needs: core
+    if: github.event_name == 'workflow_dispatch' && inputs.simulator_app
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - name: Select latest Xcode
+        run: sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate project
+        run: xcodegen generate
+      - name: Build for the simulator (Release, arm64 + x86_64)
+        run: |
+          xcodebuild build -project BallLock.xcodeproj -scheme BallLock -configuration Release \
+            -destination "generic/platform=iOS Simulator" -derivedDataPath DD \
+            ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO > sim-build.log 2>&1 \
+            || { grep -E "error:" sim-build.log; exit 1; }
+          APP=$(ls -d DD/Build/Products/Release-iphonesimulator/*.app | head -1)
+          ditto -c -k --sequesterRsrc --keepParent "$APP" BallLock-simulator.zip
+          ls -lh BallLock-simulator.zip
+      - name: Upload simulator app
+        uses: actions/upload-artifact@v4
+        with:
+          name: BallLock-simulator
+          path: |
+            BallLock-simulator.zip
+            sim-build.log
+          retention-days: 14

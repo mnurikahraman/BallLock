@@ -1,0 +1,861 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#04070f">
+<title>BALL LOCK</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: loud neon arcade, one-thumb reflex game
+   IDEA: a glowing metal safe-dial you crack ball by ball
+   PICTURE: the ring + needle, drawn on canvas, fills the middle
+   COLOUR and TYPE: black-navy ground, red left / blue right neon, cyan needle, gold accents; Oswald
+   LAYOUT: HUD top, play field centre, tutorial+start or score/combo below, ad strip at the bottom */
+:root{color-scheme:dark;--red:#ff3b3b;--blue:#2f8cff;--cyan:#38e1ff;--gold:#ffd23f;--ink:#eef3ff;--mute:#9fb4dd}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;margin:0;padding:0}
+html,body{height:100%;background:#020409;color:var(--ink);font-family:'Oswald',Impact,'Arial Narrow',sans-serif;overflow:hidden;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
+button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+button:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#app{position:relative;height:100vh;height:100dvh;max-width:560px;margin:0 auto;overflow:hidden;display:flex;flex-direction:column;
+ background:radial-gradient(120% 70% at 50% 45%,#0c1838 0%,#060b1c 48%,#03050c 100%);
+ padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#app::before{content:"";position:absolute;inset:0;pointer-events:none;
+ background:linear-gradient(118deg,rgba(255,40,50,.42) 0,rgba(255,40,50,.1) 13%,transparent 28%),
+ linear-gradient(242deg,rgba(40,120,255,.48) 0,rgba(40,120,255,.1) 13%,transparent 28%),
+ linear-gradient(62deg,rgba(255,40,50,.32) 0,transparent 20%),
+ linear-gradient(298deg,rgba(40,120,255,.38) 0,transparent 20%)}
+#app::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:.6;
+ background:repeating-linear-gradient(135deg,transparent 0 26px,rgba(255,255,255,.03) 26px 27px)}
+#game{position:relative;z-index:1;flex:1;display:flex;flex-direction:column;touch-action:none}
+#game.shake{animation:shake .38s}
+@keyframes shake{0%,100%{transform:none}15%{transform:translate(-7px,3px)}30%{transform:translate(6px,-4px)}45%{transform:translate(-5px,-2px)}60%{transform:translate(4px,3px)}80%{transform:translate(-2px,1px)}}
+#app[data-mode=menu] .playOnly,#app[data-mode=play] .menuOnly{display:none!important}
+
+/* HUD */
+.hud{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;padding:10px 10px 2px;align-items:center}
+.panel{position:relative;height:60px;border-radius:12px;display:flex;align-items:center;gap:8px;padding:0 10px;
+ background:linear-gradient(180deg,#0f1a3d,#070c1f) padding-box,linear-gradient(135deg,#a9b9dc,#26345c 42%,#6a7fb0) border-box;
+ border:2px solid transparent;box-shadow:0 0 14px rgba(70,130,255,.35),inset 0 0 14px rgba(0,0,0,.6)}
+.panel.l{box-shadow:0 0 14px rgba(255,60,60,.35),inset 0 0 14px rgba(0,0,0,.6)}
+.panel .k{font-size:clamp(10px,3.1vw,13px);font-weight:600;line-height:1;color:#a9c8ff;white-space:nowrap}
+.panel .v{font-size:26px;font-weight:700;line-height:1.05;white-space:nowrap}
+.panel svg{flex:none}
+.lvlP{flex-direction:column;justify-content:center;gap:0;height:74px;min-width:88px;padding:0 14px}
+.lvlP .v{font-size:40px;background:linear-gradient(180deg,#fff6b0,#ffd23f 50%,#ff9f00);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 8px rgba(255,190,0,.55))}
+.hiP .v{color:var(--gold);text-shadow:0 0 10px rgba(255,200,0,.5)}
+.hud .stk{display:flex;flex-direction:column;gap:3px;overflow:hidden}
+.bar{display:flex;justify-content:space-between;align-items:center;padding:4px 14px 0;min-height:50px}
+.lives{display:flex;gap:4px}
+.lives svg{width:26px;height:26px;fill:#ff3b4a;filter:drop-shadow(0 0 6px rgba(255,50,70,.8));transition:transform .2s}
+.lives svg.off{fill:#252c48;filter:none;transform:scale(.85)}
+.rbtn{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;flex:none;
+ background:radial-gradient(circle at 35% 30%,#2b3d70,#0a1230);border:2px solid #6582c4;box-shadow:0 0 14px rgba(60,130,255,.55)}
+.rbtn svg{width:24px;height:24px}
+.rbtn:active{transform:scale(.92)}
+</style>
+<div id="app" data-mode="menu">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+ <defs>
+  <radialGradient id="gBall" cx=".35" cy=".3" r=".75"><stop offset="0" stop-color="#ffd0c8"/><stop offset=".3" stop-color="#ff4a3a"/><stop offset=".8" stop-color="#c80d18"/><stop offset="1" stop-color="#5a0006"/></radialGradient>
+  <radialGradient id="gPurple" cx=".35" cy=".3" r=".75"><stop offset="0" stop-color="#f4d6ff"/><stop offset=".3" stop-color="#b44bff"/><stop offset=".85" stop-color="#6a12c8"/><stop offset="1" stop-color="#2d0060"/></radialGradient>
+  <linearGradient id="gGold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff2a0"/><stop offset=".55" stop-color="#ffc21a"/><stop offset="1" stop-color="#e08a00"/></linearGradient>
+  <symbol id="heart" viewBox="0 0 24 24"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.3 3 4.5 6.6 4.5c2.1 0 3.6 1.2 5.4 3.2 1.8-2 3.3-3.2 5.4-3.2 3.6 0 5.7 3.8 4.2 7.3C19.5 16.4 12 21 12 21z"/></symbol>
+  <symbol id="miniRing" viewBox="0 0 100 80"><circle cx="50" cy="42" r="30" fill="none" stroke="#7d8aa6" stroke-width="4"/><circle cx="50" cy="42" r="30" fill="none" stroke="#2a3352" stroke-width="1.5"/></symbol>
+ </defs>
+</svg>
+
+<section id="game">
+ <header class="hud">
+  <div class="panel l">
+   <svg width="34" height="34" viewBox="0 0 34 34"><circle cx="17" cy="17" r="15" fill="url(#gPurple)"/><ellipse cx="12" cy="10.5" rx="5" ry="3" fill="#fff" opacity=".7" transform="rotate(-30 12 10.5)"/></svg>
+   <div class="stk"><span class="k">BALL LOCK</span><span class="v" id="hBalls">4</span></div>
+  </div>
+  <div class="panel lvlP"><span class="k">LEVEL</span><span class="v" id="hLevel">1</span></div>
+  <div class="panel hiP">
+   <svg width="30" height="26" viewBox="0 0 24 20"><path d="M2 17L3.6 6l5 4.5L12 2.5l3.4 8L20.4 6 22 17z" fill="url(#gGold)"/><rect x="2" y="17" width="20" height="2.5" rx="1" fill="#ffb300"/></svg>
+   <div class="stk"><span class="k">HIGH SCORE</span><span class="v" id="hHigh">0</span></div>
+  </div>
+ </header>
+ <div class="bar">
+  <div class="lives playOnly" id="lives" aria-label="Canlar">
+   <svg><use href="#heart"/></svg><svg><use href="#heart"/></svg><svg><use href="#heart"/></svg>
+  </div>
+  <div class="menuOnly"></div>
+  <button class="rbtn playOnly" data-a="pause" aria-label="Duraklat"><svg viewBox="0 0 24 24" fill="#fff"><rect x="6" y="4.5" width="4" height="15" rx="1.2"/><rect x="14" y="4.5" width="4" height="15" rx="1.2"/></svg></button>
+  <button class="rbtn menuOnly" data-a="settings" aria-label="Ayarlar"><svg viewBox="0 0 24 24" fill="none" stroke="#fff"><circle cx="12" cy="12" r="8" stroke-width="3.4" stroke-dasharray="3.2 3.08"/><circle cx="12" cy="12" r="5.6" stroke-width="2.6"/></svg></button>
+ </div>
+
+<style>
+#stage{position:relative;flex:1;min-height:180px;touch-action:none;cursor:pointer}
+#stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.bubble{position:absolute;right:5%;top:2%;padding:6px 14px 7px;border:2px solid #a3b6dc;border-radius:14px;background:rgba(5,10,25,.88);text-align:center;font-size:15px;line-height:1.15;box-shadow:0 0 14px rgba(120,160,255,.3);pointer-events:none;transition:opacity .25s,transform .25s}
+.bubble b{display:block;color:var(--gold);font-size:26px;line-height:1.05;text-shadow:0 0 10px rgba(255,200,0,.5)}
+.bubble.hide{opacity:0;transform:translateY(-6px)}
+</style>
+ <div id="stage">
+  <canvas id="cv"></canvas>
+  <div class="bubble" id="bubble"><span id="bubT">İbre topa geldiğinde</span><b>DOKUN!</b></div>
+ </div>
+
+<style>
+.cards{display:grid;grid-template-columns:minmax(0,1fr) 14px minmax(0,1fr) 14px minmax(0,1fr);gap:4px;padding:2px 10px 0;align-items:stretch}
+.card{border:2px solid #34446e;border-radius:10px;background:rgba(6,10,24,.88);padding:6px 4px 8px;text-align:center;font-size:13px;line-height:1.15;font-weight:500;box-shadow:inset 0 0 12px rgba(0,0,0,.6)}
+.card svg{display:block;width:100%;height:58px;margin-bottom:4px}
+.card em{color:var(--gold);font-style:normal;font-weight:700}
+.chev{align-self:center;color:var(--gold);font-size:22px;font-weight:700;text-align:center}
+.actions{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px 6px}
+#startBtn{flex:1;max-width:310px;height:68px;border-radius:34px;border:3px solid #ffeaa6;display:flex;align-items:center;justify-content:center;gap:14px;
+ background:linear-gradient(180deg,#ffe56e,#ffb400 55%,#f08a00);color:#2a1600;font-size:34px;font-weight:700;line-height:1;
+ box-shadow:0 0 26px rgba(255,170,0,.6),inset 0 -5px 0 rgba(150,60,0,.35),inset 0 4px 0 rgba(255,255,255,.55);animation:pulse 1.8s ease-in-out infinite}
+#startBtn svg{width:30px;height:30px}
+#startBtn small{display:block;font-size:13px;font-weight:600;opacity:.75;margin-top:2px}
+#startBtn:active{transform:scale(.96)}
+@keyframes pulse{50%{box-shadow:0 0 40px rgba(255,190,0,.85),inset 0 -5px 0 rgba(150,60,0,.35),inset 0 4px 0 rgba(255,255,255,.55)}}
+#sndBtn .x{display:none}#sndBtn.off .x{display:inline}#sndBtn.off .w{display:none}
+.playB{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;padding:8px 14px 4px}
+.playB .panel{height:62px;justify-content:center;flex-direction:column;gap:2px}
+#comboBox.hot{background:linear-gradient(180deg,#3a1408,#160a06) padding-box,linear-gradient(135deg,#ffd23f,#ff5a1f) border-box;box-shadow:0 0 22px rgba(255,140,0,.7)}
+#comboBox.hot .v{color:var(--gold)}
+</style>
+ <div class="menuOnly">
+  <div class="cards">
+   <div class="card"><svg viewBox="0 0 100 80"><use href="#miniRing"/><circle cx="50" cy="12" r="6" fill="url(#gBall)"/><path d="M50 42L50 19" stroke="#38e1ff" stroke-width="3.5" stroke-linecap="round"/><circle cx="50" cy="42" r="4.5" fill="#050a18" stroke="#38e1ff" stroke-width="2"/></svg>1. İbre topa gelirken <em>dokun!</em></div>
+   <div class="chev">›</div>
+   <div class="card"><svg viewBox="0 0 100 80"><use href="#miniRing"/><path d="M50 2l3 7 7-3-4 7 7 3-7 2 3 7-7-4-2 7-2-7-7 4 3-7-7-2 7-3-4-7 7 3z" fill="#ffb21f"/><circle cx="50" cy="12" r="4" fill="#fff6c0"/><path d="M50 42L50 20" stroke="#38e1ff" stroke-width="3.5" stroke-linecap="round"/><path d="M62 16q12 6 14 18" fill="none" stroke="#ff3b3b" stroke-width="3" stroke-linecap="round"/><path d="M70 32l6 4 2-7" fill="none" stroke="#ff3b3b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><circle cx="50" cy="42" r="4.5" fill="#050a18" stroke="#38e1ff" stroke-width="2"/></svg>2. Top patlar, ibre <em>yön değiştirir!</em></div>
+   <div class="chev">›</div>
+   <div class="card"><svg viewBox="0 0 100 80"><use href="#miniRing"/><circle cx="50" cy="12" r="6" fill="url(#gBall)" opacity=".35"/><circle cx="50" cy="72" r="6" fill="url(#gBall)"/><path d="M50 42L50 65" stroke="#ff4a4a" stroke-width="3.5" stroke-linecap="round"/><circle cx="50" cy="42" r="4.5" fill="#050a18" stroke="#ff4a4a" stroke-width="2"/></svg>3. Diğer <em>topu patlat!</em></div>
+  </div>
+  <div class="actions">
+   <button class="rbtn" id="sndBtn" data-a="sound" aria-label="Ses"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z" fill="#fff"/><path class="w" d="M15.5 8.5a5 5 0 010 7M18.3 5.8a9 9 0 010 12.4" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/><path class="x" d="M15.5 9.5l5 5M20.5 9.5l-5 5" stroke="#ff5a5a" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+   <button id="startBtn" data-a="start"><svg viewBox="0 0 24 24"><path d="M6 3.5l15 8.5-15 8.5z" fill="#2a1600"/></svg><span>BAŞLA<small id="startSub" hidden>LEVEL 1</small></span></button>
+   <button class="rbtn" data-a="records" aria-label="Rekorlar"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M7 3.5h10v4.5a5 5 0 01-10 0z" fill="#fff"/><path d="M7 5H4v1.5A3.5 3.5 0 007.5 10M17 5h3v1.5A3.5 3.5 0 0116.5 10M12 13v4M8 20.5h8M9.5 17h5"/></svg></button>
+  </div>
+ </div>
+ <div class="playOnly playB">
+  <div class="panel"><span class="k">SKOR</span><span class="v" id="hScore">0</span></div>
+  <div class="panel" id="comboBox"><span class="k">KOMBO</span><span class="v" id="hCombo">x0</span></div>
+ </div>
+
+<style>
+.ad{position:relative;margin:6px 12px 10px;height:62px;border-radius:12px;display:flex;align-items:center;gap:12px;padding:0 10px;
+ background:linear-gradient(#0b1230,#060a1c) padding-box,linear-gradient(90deg,#3f5285,#27365f) border-box;border:2px solid transparent}
+.adIco{width:44px;height:44px;border-radius:10px;flex:none;display:grid;place-items:center;background:linear-gradient(135deg,#7a5cff,#4b2fd6)}
+.adIco svg{width:30px;height:30px}
+.ad b{display:block;font-size:17px;font-weight:600;line-height:1.1}
+.ad small{display:block;font:12.5px/1.3 system-ui,sans-serif;color:#9aa7c7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.adBtn{margin-left:auto;flex:none;background:#5b2cff;border:0;border-radius:22px;padding:0 18px;height:42px;font-weight:600;font-size:16px;box-shadow:0 0 12px rgba(100,60,255,.5)}
+.toast{position:absolute;left:50%;bottom:90px;transform:translate(-50%,10px);z-index:40;background:rgba(10,16,40,.95);border:1px solid #4d6299;border-radius:20px;padding:8px 16px;font:14px system-ui,sans-serif;opacity:0;pointer-events:none;transition:.25s;white-space:nowrap}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+@media (max-height:720px){.card svg{height:42px}.card{font-size:12px}#startBtn{height:58px;font-size:29px}.ad{height:52px;margin-bottom:6px}.adIco{width:36px;height:36px}.panel{height:54px}.lvlP{height:64px}.lvlP .v{font-size:34px}}
+@media (max-height:610px){.cards{display:none}.bubble{display:none}}
+@media (max-width:370px){.panel .v{font-size:21px}.panel .k{font-size:11px}.panel{padding:0 7px;gap:5px}.panel svg{width:24px}.card{font-size:11px}}
+</style>
+ <div class="ad">
+  <div class="adIco"><svg viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="11" rx="5.5" fill="#fff"/><path d="M7.5 10.3v4.4M5.3 12.5h4.4" stroke="#5b3be0" stroke-width="1.9" stroke-linecap="round"/><circle cx="16" cy="11" r="1.3" fill="#5b3be0"/><circle cx="18.4" cy="13.6" r="1.3" fill="#5b3be0"/></svg></div>
+  <div><b>Reklam Alanı</b><small>Bu alanda reklam gösterilir</small></div>
+  <button class="adBtn" data-a="ad">Detaylar</button>
+ </div>
+</section>
+
+<style>
+.ov{position:absolute;inset:0;z-index:20;display:none;align-items:center;justify-content:center;padding:20px;background:rgba(2,4,12,.74);-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px)}
+.ov.on{display:flex;animation:fade .25s ease-out}
+@keyframes fade{from{opacity:0}}
+.box{width:min(360px,100%);max-height:100%;overflow:auto;border-radius:18px;padding:22px 20px 18px;text-align:center;animation:pop .35s cubic-bezier(.2,1.4,.4,1);
+ background:linear-gradient(180deg,#101c40,#070c20) padding-box,linear-gradient(135deg,#ff4040,#7a5cff 50%,#2f8cff) border-box;border:2px solid transparent;box-shadow:0 0 44px rgba(80,120,255,.4)}
+@keyframes pop{from{transform:scale(.8);opacity:0}}
+.box h2{font-size:32px;line-height:1.05;font-weight:700;text-wrap:balance}
+.box h2.win{color:var(--gold);text-shadow:0 0 16px rgba(255,190,0,.6)}
+.box h2.lose{color:#ff5a5a;text-shadow:0 0 16px rgba(255,60,60,.6)}
+.sub{color:var(--mute);font-size:16px;margin-top:4px}
+.stars{display:flex;justify-content:center;gap:6px;margin:12px 0 2px}
+.stars svg{width:44px;height:44px;fill:#232a46}
+.stars svg.on{fill:var(--gold);filter:drop-shadow(0 0 8px rgba(255,200,0,.8));animation:pop .4s backwards}
+.stats{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin:14px 0 6px}
+.stat{background:rgba(255,255,255,.04);border:1px solid #24345e;border-radius:10px;padding:8px 6px}
+.stat .k{display:block;font-size:13px;color:var(--mute);font-weight:500}
+.stat .v{display:block;font-size:24px;font-weight:700;white-space:nowrap}
+.badge{display:inline-block;margin-top:10px;padding:4px 14px;border-radius:16px;background:linear-gradient(90deg,#ffd23f,#ff8a00);color:#2a1600;font-weight:700;font-size:16px;animation:pulse2 1s infinite alternate}
+@keyframes pulse2{to{transform:scale(1.08)}}
+.btn{display:block;width:100%;min-height:50px;margin-top:10px;border-radius:26px;font-weight:700;font-size:20px;border:2px solid #4d6299;background:transparent;color:#dfe8ff}
+.btn.gold{border-color:#ffeaa6;background:linear-gradient(180deg,#ffe56e,#ffb400 55%,#f08a00);color:#2a1600;box-shadow:0 0 18px rgba(255,170,0,.5)}
+.btn:active{transform:scale(.97)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 4px;border-bottom:1px solid #1d2a50;font-size:19px;text-align:left}
+.sw{width:58px;height:32px;border-radius:16px;border:0;background:#2a3456;position:relative;flex:none;transition:background .2s}
+.sw::after{content:"";position:absolute;top:4px;left:4px;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .2s}
+.sw[aria-pressed=true]{background:linear-gradient(90deg,#1fb6ff,#38e1ff)}
+.sw[aria-pressed=true]::after{transform:translateX(26px)}
+.danger{border-color:#ff5a5a;color:#ff8a8a}
+.note{font:13px/1.4 system-ui,sans-serif;color:#7f8fb5;margin-top:12px}
+</style>
+<div class="ov" id="ovPause"><div class="box">
+ <h2>DURAKLATILDI</h2><p class="sub">Level <span id="pLvl">1</span> · Skor <span id="pScore">0</span></p>
+ <button class="btn gold" data-a="resume">DEVAM ET</button>
+ <button class="btn" data-a="restart">BÖLÜMÜ YENİDEN BAŞLAT</button>
+ <button class="btn" data-a="settings">AYARLAR</button>
+ <button class="btn" data-a="menu">ANA MENÜ</button>
+</div></div>
+
+<div class="ov" id="ovLevel"><div class="box">
+ <h2 class="win">BÖLÜM TAMAMLANDI!</h2><p class="sub">Level <span id="lLvl">1</span> kilidi açıldı</p>
+ <div class="stars" id="lStars"></div>
+ <div class="stats">
+  <div class="stat"><span class="k">Skor</span><span class="v" id="lScore">0</span></div>
+  <div class="stat"><span class="k">Bölüm bonusu</span><span class="v" id="lBonus">0</span></div>
+  <div class="stat"><span class="k">Mükemmel</span><span class="v" id="lPerf">0</span></div>
+  <div class="stat"><span class="k">En iyi kombo</span><span class="v" id="lCombo">0</span></div>
+ </div>
+ <button class="btn gold" data-a="next">SONRAKİ BÖLÜM ▶</button>
+ <button class="btn" data-a="menu">ANA MENÜ</button>
+</div></div>
+
+<div class="ov" id="ovOver"><div class="box">
+ <h2 class="lose">OYUN BİTTİ</h2><p class="sub">Canların tükendi</p>
+ <span class="badge" id="oRec" hidden>YENİ REKOR!</span>
+ <div class="stats">
+  <div class="stat"><span class="k">Skor</span><span class="v" id="oScore">0</span></div>
+  <div class="stat"><span class="k">High score</span><span class="v" id="oHigh">0</span></div>
+  <div class="stat"><span class="k">Ulaşılan level</span><span class="v" id="oLvl">1</span></div>
+  <div class="stat"><span class="k">En iyi kombo</span><span class="v" id="oCombo">0</span></div>
+ </div>
+ <button class="btn gold" data-a="retry">TEKRAR DENE</button>
+ <button class="btn" data-a="menu">ANA MENÜ</button>
+</div></div>
+
+<div class="ov" id="ovSettings"><div class="box">
+ <h2>AYARLAR</h2>
+ <div class="row">Ses efektleri<button class="sw" id="swSound" data-a="sound" aria-label="Ses efektleri"></button></div>
+ <div class="row">Titreşim<button class="sw" id="swVib" data-a="vib" aria-label="Titreşim"></button></div>
+ <div class="row">İlerleme<span style="color:var(--mute)">Level <span id="sLvl">1</span></span></div>
+ <button class="btn danger" id="resetBtn" data-a="reset">İLERLEMEYİ SIFIRLA</button>
+ <button class="btn gold" data-a="closeSettings">TAMAM</button>
+ <p class="note">Masaüstünde: Boşluk / Enter ile dokun, Esc ile duraklat.</p>
+</div></div>
+
+<div class="ov" id="ovRecords"><div class="box">
+ <h2 class="win">REKORLAR</h2>
+ <div class="stats">
+  <div class="stat"><span class="k">High score</span><span class="v" id="rHigh">0</span></div>
+  <div class="stat"><span class="k">En iyi level</span><span class="v" id="rBest">1</span></div>
+  <div class="stat"><span class="k">Patlatılan top</span><span class="v" id="rPops">0</span></div>
+  <div class="stat"><span class="k">En iyi kombo</span><span class="v" id="rCombo">0</span></div>
+ </div>
+ <button class="btn gold" data-a="start">LEVEL <span id="rCont">1</span>'DEN DEVAM</button>
+ <button class="btn" data-a="fromOne">LEVEL 1'DEN BAŞLA</button>
+ <button class="btn" data-a="closeRecords">KAPAT</button>
+</div></div>
+
+<style>
+#splash{position:absolute;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;
+ background:radial-gradient(90% 60% at 50% 45%,#10204a,#03050c);transition:opacity .5s}
+#splash.out{opacity:0;pointer-events:none}
+.logo{font-size:clamp(52px,16vw,78px);font-weight:700;line-height:1;display:flex;gap:12px}
+.logo .a{color:#ff4a4a;text-shadow:0 0 18px rgba(255,50,50,.9),0 0 40px rgba(255,50,50,.5)}
+.logo .b{color:#4aa8ff;text-shadow:0 0 18px rgba(40,140,255,.9),0 0 40px rgba(40,140,255,.5)}
+.splashBall{width:110px;height:110px;filter:drop-shadow(0 0 24px rgba(255,60,40,.8));animation:spin 1.4s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.load{width:200px;height:8px;border-radius:4px;background:#1a2446;overflow:hidden}
+.load i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ff3b3b,#38e1ff);animation:load 1.3s ease-out forwards}
+@keyframes load{to{width:100%}}
+.tag{color:var(--mute);font-size:16px}
+</style>
+<div id="splash">
+ <svg class="splashBall" viewBox="0 0 110 110"><circle cx="55" cy="55" r="44" fill="none" stroke="#7d8aa6" stroke-width="7"/><circle cx="55" cy="11" r="10" fill="url(#gBall)"/><path d="M55 55V22" stroke="#38e1ff" stroke-width="5" stroke-linecap="round"/><circle cx="55" cy="55" r="7" fill="#050a18" stroke="#38e1ff" stroke-width="3"/></svg>
+ <div class="logo"><span class="a">BALL</span><span class="b">LOCK</span></div>
+ <div class="load"><i></i></div>
+ <div class="tag">Zamanla. Dokun. Kilidi aç.</div>
+</div>
+<div class="toast" id="toast"></div>
+</div>
+
+<script>
+{
+'use strict';
+const $ = s => document.querySelector(s);
+const TAU = Math.PI * 2;
+const wrap = a => { a = (a + Math.PI) % TAU; if (a < 0) a += TAU; return a - Math.PI; };
+const fmt = n => Math.round(n).toLocaleString('tr-TR');
+
+/* ---------- Storage ---------- */
+const Store = {
+  k: 'ballLock.v1',
+  d: { hs: 0, lvl: 1, best: 1, sound: true, vib: true, pops: 0, maxCombo: 0 },
+  load() { try { const s = JSON.parse(localStorage.getItem(this.k) || 'null'); if (s && typeof s === 'object') Object.assign(this.d, s); } catch (e) {} },
+  save() { try { localStorage.setItem(this.k, JSON.stringify(this.d)); } catch (e) {} }
+};
+Store.load();
+
+/* ---------- Sound (WebAudio synth) ---------- */
+const Sfx = {
+  ctx: null, nb: null,
+  unlock() {
+    try {
+      if (!this.ctx) {
+        const A = window.AudioContext || window.webkitAudioContext; if (!A) return;
+        this.ctx = new A();
+        const len = Math.floor(this.ctx.sampleRate * 0.4);
+        this.nb = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+        const ch = this.nb.getChannelData(0);
+        for (let i = 0; i < len; i++) ch[i] = Math.random() * 2 - 1;
+      }
+      if (this.ctx.state === 'suspended') this.ctx.resume();
+    } catch (e) {}
+  },
+  ok() { return Store.d.sound && this.ctx && this.ctx.state === 'running'; },
+  tone(f, dur, type, vol, slide, delay) {
+    if (!this.ok()) return;
+    const c = this.ctx, t = c.currentTime + (delay || 0), o = c.createOscillator(), g = c.createGain();
+    o.type = type || 'sine'; o.frequency.setValueAtTime(f, t);
+    if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(40, f * slide), t + dur);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol || 0.2, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + dur + 0.05);
+  },
+  noise(dur, vol, freq) {
+    if (!this.ok()) return;
+    const c = this.ctx, t = c.currentTime, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+    s.buffer = this.nb; f.type = 'bandpass'; f.frequency.value = freq || 1800; f.Q.value = 0.7;
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    s.connect(f); f.connect(g); g.connect(c.destination); s.start(t); s.stop(t + dur);
+  },
+  hit(combo) { const f = 420 * Math.pow(2, Math.min(combo, 14) / 12); this.tone(f, 0.14, 'triangle', 0.28, 1.9); this.noise(0.18, 0.22, 2400); },
+  perfect() { this.tone(1320, 0.16, 'sine', 0.16, 0, 0.03); this.tone(1980, 0.26, 'sine', 0.12, 0, 0.09); },
+  miss() { this.tone(150, 0.32, 'sawtooth', 0.18, 0.5); this.noise(0.2, 0.12, 400); },
+  win() { [523, 659, 784, 1047, 1319].forEach((f, i) => this.tone(f, 0.26, 'triangle', 0.2, 0, i * 0.08)); },
+  over() { [392, 311, 233].forEach((f, i) => this.tone(f, 0.34, 'square', 0.09, 0.9, i * 0.17)); },
+  click() { this.tone(900, 0.05, 'square', 0.05); },
+  start() { this.tone(660, 0.08, 'triangle', 0.15); this.tone(990, 0.12, 'triangle', 0.15, 0, 0.07); }
+};
+const vib = p => { if (Store.d.vib && navigator.vibrate) { try { navigator.vibrate(p); } catch (e) {} } };
+
+/* ---------- Level design ---------- */
+const BALL_K = 0.078;          // ball radius as a share of ring radius
+const BALL_ANG = BALL_K;       // approx. angular half-size of a ball (rad)
+function levelCfg(L) {
+  const speed = Math.min(1.4 + 0.1 * (L - 1), 3.0);                     // rad/s
+  const ramp = L >= 4 ? Math.min(0.01 + 0.004 * (L - 4), 0.035) : 0;    // speed gain per hit inside a level
+  const max = Math.min(speed * 1.2, 3.4);
+  const halfT = Math.max(0.06, 0.1 - 0.0025 * (L - 1));                 // half of the timing window (s)
+  const win = Math.max(BALL_ANG * 1.05, Math.min(speed * halfT, BALL_ANG * 2.1));
+  const perf = Math.max(win * 0.32, 0.022);
+  const gap = Math.max(2 * win + 0.16, max * 0.22);                     // min. gap so balls never overlap windows
+  let n = L <= 3 ? L + 3 : Math.min(9, 6 + Math.floor((L - 3) / 2));
+  n = Math.max(3, Math.min(n, Math.floor(TAU * 0.86 / gap)));
+  return { speed, ramp, max, win, perf, gap, n };
+}
+function genAngles(n, gap, L) {
+  if (L === 1) return [0, 0.5, 1, 1.5].map(k => wrap(k * Math.PI));
+  const slack = TAU - n * gap;
+  const w = Array.from({ length: n }, () => 0.25 + Math.random());
+  const sum = w.reduce((a, b) => a + b, 0);
+  let a = Math.random() * TAU; const out = [];
+  for (let i = 0; i < n; i++) { out.push(wrap(a)); a += gap + slack * w[i] / sum; }
+  return out;
+}
+
+/* ---------- Game state ---------- */
+const G = {
+  state: 'splash', prev: null, L: 1, cfg: levelCfg(1), balls: [], ang: 0, dir: 1, spd: 1.3,
+  lives: 3, score: 0, levelStartScore: 0, combo: 0, maxCombo: 0, perfects: 0, lastBonus: 0, newRecord: false,
+  simT: 0, t: 0, shake: 0, ringFlash: 0, needleRed: 0, needleFlash: 0, redFlash: 0, demoT: 0
+};
+const sd = b => wrap(b.a - G.ang) * G.dir;           // signed distance, positive = ahead of the needle
+const ballPos = a => ({ x: CX + Math.sin(a) * R, y: CY - Math.cos(a) * R });
+const advance = dt => { G.ang = wrap(G.ang + G.dir * G.spd * dt); };
+const resetPD = () => { for (const b of G.balls) b.pd = sd(b); };
+const aliveCount = () => { let c = 0; for (const b of G.balls) if (b.alive) c++; return c; };
+
+function makeBalls(angles) {
+  G.balls = angles.map((a, i) => ({ a, alive: true, pd: 0, sp: 0, delay: i * 0.07, red: 0 }));
+  const s = angles.slice().sort((x, y) => x - y);
+  let bestGap = -1, start = 0;
+  for (let i = 0; i < s.length; i++) {
+    const nx = i + 1 < s.length ? s[i + 1] : s[0] + TAU, g = nx - s[i];
+    if (g > bestGap) { bestGap = g; start = s[i]; }
+  }
+  G.ang = wrap(start + bestGap / 2);
+}
+
+function startLevel(L, mode) {
+  closeOverlays();
+  G.L = L; G.cfg = levelCfg(L);
+  if (mode === 'new') { G.score = 0; G.maxCombo = 0; }
+  else if (mode === 'restart') { G.score = G.levelStartScore; }
+  G.levelStartScore = G.score;
+  G.lives = 3; G.combo = 0; G.perfects = 0; G.newRecord = false;
+  makeBalls(genAngles(G.cfg.n, G.cfg.gap, L));
+  G.dir = (L >= 6 && Math.random() < 0.5) ? -1 : 1;
+  G.spd = G.cfg.speed;
+  G.state = 'ready'; FX.clear();
+  setMode('play'); setBubble(true, 'Başlamak için');
+  resetPD(); hud();
+}
+
+function onTap(tt) {
+  Sfx.unlock();
+  if (G.state === 'ready') {
+    G.state = 'play'; G.simT = performance.now(); resetPD(); setBubble(false); Sfx.start(); return;
+  }
+  if (G.state !== 'play') return;
+  const now = performance.now();
+  tt = Math.max(Math.min(tt, now), G.simT - 34);
+  advance((tt - G.simT) / 1000); G.simT = tt;     // judge at the exact moment of the touch
+  let best = null, bd = 9, bs = 0;
+  for (const b of G.balls) if (b.alive) { const s = sd(b), d = Math.abs(s); if (d < bd) { bd = d; best = b; bs = s; } }
+  if (best && bd <= G.cfg.win) hit(best, bd);
+  else miss(bs > 0 ? 'ERKEN!' : 'GEÇ!', null);
+  resetPD();
+}
+
+function hit(b, ad) {
+  b.alive = false;
+  const p = ballPos(b.a), perfect = ad <= G.cfg.perf;
+  G.combo++; G.maxCombo = Math.max(G.maxCombo, G.combo);
+  const pts = 100 + (perfect ? 100 : 0) + Math.min(G.combo - 1, 20) * 20;
+  G.score += pts; Store.d.pops++;
+  if (perfect) G.perfects++;
+  FX.burst(p.x, p.y, perfect ? 70 : 45, perfect ? 1.25 : 1);
+  FX.ring(p.x, p.y, perfect ? '#ffe680' : '#ff9a3a'); FX.glow(p.x, p.y, perfect ? 1.4 : 1);
+  FX.text(p.x, p.y - BR * 2.4, '+' + pts, '#ffffff', 22);
+  if (perfect) FX.text(CX, CY - R * 0.42, 'MÜKEMMEL!', '#ffd23f', 30);
+  else if (G.combo >= 3) FX.text(CX, CY - R * 0.42, 'KOMBO x' + G.combo, '#38e1ff', 26);
+  G.dir *= -1;                                     // core rule: always reverse after a hit
+  G.spd = Math.min(G.spd * (1 + G.cfg.ramp), G.cfg.max);
+  G.needleFlash = 0.18;
+  Sfx.hit(G.combo); if (perfect) Sfx.perfect(); vib(14);
+  hud();
+  if (aliveCount() === 0) levelDone();
+}
+
+function miss(text, ball) {
+  G.lives--; G.combo = 0;
+  G.shake = 1; G.needleRed = 0.45; G.redFlash = 1;
+  const a = ball ? ball.a : G.ang;
+  if (ball) ball.red = 0.7;
+  const tip = { x: CX + Math.sin(a) * R * 0.8, y: CY - Math.cos(a) * R * 0.8 };
+  FX.text(tip.x, tip.y, text, '#ff4a4a', 26);
+  Sfx.miss(); vib([70, 40, 70]);
+  const g = $('#game'); g.classList.remove('shake'); void g.offsetWidth; g.classList.add('shake');
+  hud();
+  if (G.lives <= 0) gameOver();
+}
+
+function record() {
+  if (G.score > Store.d.hs) { Store.d.hs = G.score; G.newRecord = true; }
+  Store.d.maxCombo = Math.max(Store.d.maxCombo, G.maxCombo);
+}
+
+function levelDone() {
+  G.state = 'clear';
+  const bonus = 250 * G.L + G.lives * 150;
+  G.lastBonus = bonus; G.score += bonus;
+  Store.d.lvl = G.L + 1; Store.d.best = Math.max(Store.d.best, G.L + 1);
+  record(); Store.save();
+  G.ringFlash = 1;
+  G.balls.forEach((b, i) => setTimeout(() => { const p = ballPos(b.a); FX.burst(p.x, p.y, 30, 0.9); FX.ring(p.x, p.y, '#7fd8ff'); }, 80 + i * 60));
+  FX.ring(CX, CY, '#ffd23f', R * 0.2, R * 1.4, 0.9);
+  FX.text(CX, CY - R * 0.42, 'KİLİT AÇILDI!', '#ffd23f', 34);
+  Sfx.win(); vib([30, 50, 30]); hud();
+  setTimeout(showLevelOverlay, 1150);
+}
+
+function gameOver() {
+  G.state = 'over';
+  record(); Store.save(); hud();
+  setTimeout(() => { Sfx.over(); showOver(); }, 650);
+}
+
+/* ---------- Menu demo: the needle plays itself ---------- */
+function demoReset() {
+  const n = 4 + ((Math.random() * 2) | 0);
+  makeBalls(genAngles(n, 0.9, 2));
+  G.spd = 1.25; G.dir = 1; resetPD();
+}
+function demo(dt) {
+  advance(dt);
+  if (aliveCount() === 0) { G.demoT -= dt; if (G.demoT <= 0) demoReset(); return; }
+  for (const b of G.balls) {
+    if (!b.alive) continue;
+    const d = sd(b);
+    if (b.pd > 0 && d <= 0 && d > -0.5 && b.sp >= 1) {
+      b.alive = false; const p = ballPos(b.a);
+      FX.burst(p.x, p.y, 34, 0.9); FX.ring(p.x, p.y, '#ff9a3a'); FX.glow(p.x, p.y, 0.9);
+      G.dir *= -1; G.needleFlash = 0.15; resetPD();
+      if (aliveCount() === 0) G.demoT = 1.1;
+      return;
+    }
+    b.pd = d;
+  }
+}
+
+/* ---------- Effects ---------- */
+const FX = {
+  parts: [], rings: [], texts: [], glows: [],
+  PAL: ['#fff6c0', '#ffd23f', '#ff9a1f', '#ff5a1f', '#ff2a2a', '#ffffff'],
+  clear() { this.parts.length = this.rings.length = this.texts.length = this.glows.length = 0; },
+  burst(x, y, n, pow) {
+    const k = (pow || 1) * (R / 150);
+    for (let i = 0; i < n && this.parts.length < 700; i++) {
+      const a = Math.random() * TAU, s = (70 + Math.random() * 360) * k;
+      this.parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, l: 0, m: 0.35 + Math.random() * 0.55, w: 1 + Math.random() * 2.6, c: this.PAL[(Math.random() * this.PAL.length) | 0] });
+    }
+  },
+  ring(x, y, c, r0, r1, m) { this.rings.push({ x, y, c, r0: r0 || BR, r1: r1 || BR * 4.5, l: 0, m: m || 0.45 }); },
+  glow(x, y, s) { this.glows.push({ x, y, s: s || 1, l: 0, m: 0.3 }); },
+  text(x, y, t, c, size) { const m = R * 0.38; x = Math.max(CX - R + m, Math.min(CX + R - m, x)); this.texts.push({ x, y, t, c, size, l: 0, m: 0.95 }); },
+  update(dt) {
+    const f = Math.pow(0.04, dt), gr = 140 * (R / 150) * dt;
+    const P = this.parts;
+    for (let i = P.length - 1; i >= 0; i--) {
+      const p = P[i]; p.l += dt;
+      if (p.l >= p.m) { P[i] = P[P.length - 1]; P.pop(); continue; }
+      p.vx *= f; p.vy = p.vy * f + gr; p.x += p.vx * dt; p.y += p.vy * dt;
+    }
+    for (const arr of [this.rings, this.texts, this.glows])
+      for (let i = arr.length - 1; i >= 0; i--) { arr[i].l += dt; if (arr[i].l >= arr[i].m) arr.splice(i, 1); }
+  },
+  draw(c) {
+    c.save(); c.globalCompositeOperation = 'lighter'; c.lineCap = 'round';
+    for (const g of this.glows) {
+      const k = 1 - g.l / g.m, s = BR * 9 * g.s * (0.6 + 0.4 * (1 - k));
+      c.globalAlpha = k; c.drawImage(glowSpr, g.x - s / 2, g.y - s / 2, s, s);
+    }
+    for (const p of this.parts) {
+      c.globalAlpha = 1 - p.l / p.m; c.strokeStyle = p.c; c.lineWidth = p.w;
+      c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(p.x - p.vx * 0.035, p.y - p.vy * 0.035); c.stroke();
+    }
+    for (const r of this.rings) {
+      const t = r.l / r.m, e = 1 - Math.pow(1 - t, 3);
+      c.globalAlpha = 1 - t; c.strokeStyle = r.c; c.lineWidth = Math.max(1, 4 * (1 - t));
+      c.beginPath(); c.arc(r.x, r.y, r.r0 + (r.r1 - r.r0) * e, 0, TAU); c.stroke();
+    }
+    c.restore();
+    c.save(); c.textAlign = 'center'; c.textBaseline = 'middle';
+    for (const t of this.texts) {
+      const k = t.l / t.m, pop = k < 0.15 ? 0.6 + (k / 0.15) * 0.5 : 1.1 - Math.min(0.1, (k - 0.15));
+      c.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : 1;
+      c.font = `700 ${Math.round(t.size * pop * Math.max(0.8, R / 160))}px Oswald, Impact, sans-serif`;
+      c.shadowColor = t.c; c.shadowBlur = 12; c.fillStyle = t.c;
+      c.fillText(t.t, t.x, t.y - k * 34);
+    }
+    c.restore();
+  }
+};
+
+/* ---------- Rendering ---------- */
+const cv = $('#cv'), ctx = cv.getContext('2d'), stage = $('#stage');
+let W = 1, H = 1, DPR = 1, CX = 0, CY = 0, R = 100, BR = 8, ringLayer = null, ballSpr = null, glowSpr = null;
+function makeCanvas(w, h, scale) {
+  const c = document.createElement('canvas'), s = scale || DPR;
+  c.width = Math.max(1, Math.ceil(w * s)); c.height = Math.max(1, Math.ceil(h * s));
+  const x = c.getContext('2d'); x.scale(s, s); return [c, x];
+}
+function resize() {
+  const r = stage.getBoundingClientRect();
+  W = Math.max(1, r.width); H = Math.max(1, r.height);
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+  CX = W / 2; CY = H / 2;
+  R = Math.max(40, Math.min(W * 0.41, H * 0.43));
+  BR = R * BALL_K;
+  buildLayers();
+}
+function buildLayers() {
+  const [rc, x] = makeCanvas(W, H); ringLayer = rc;
+  const lw = R * 0.1;
+  let g = x.createRadialGradient(CX, CY - R * 0.2, R * 0.1, CX, CY, R * 0.96);
+  g.addColorStop(0, '#0e1c44'); g.addColorStop(0.7, '#060c22'); g.addColorStop(1, '#02040c');
+  x.fillStyle = g; x.beginPath(); x.arc(CX, CY, R * 0.96, 0, TAU); x.fill();
+  x.strokeStyle = 'rgba(120,160,255,.08)'; x.lineWidth = 1;
+  [0.35, 0.6, 0.8].forEach(k => { x.beginPath(); x.arc(CX, CY, R * k, 0, TAU); x.stroke(); });
+  // neon halo: red on the left, blue on the right
+  const ng = x.createLinearGradient(CX - R, 0, CX + R, 0);
+  ng.addColorStop(0, '#ff3a24'); ng.addColorStop(0.42, '#ff3a6a'); ng.addColorStop(0.58, '#5a6cff'); ng.addColorStop(1, '#1f8dff');
+  x.save(); x.lineWidth = lw * 0.5; x.strokeStyle = ng; x.shadowBlur = R * 0.2;
+  x.shadowColor = 'rgba(255,60,50,.95)'; x.beginPath(); x.arc(CX, CY, R + lw * 0.6, Math.PI * 0.5, Math.PI * 1.5); x.stroke();
+  x.shadowColor = 'rgba(40,140,255,.95)'; x.beginPath(); x.arc(CX, CY, R + lw * 0.6, -Math.PI * 0.5, Math.PI * 0.5); x.stroke();
+  x.restore();
+  // metal ring
+  const mg = x.createLinearGradient(0, CY - R, 0, CY + R);
+  mg.addColorStop(0, '#e4ebf6'); mg.addColorStop(0.22, '#6c778c'); mg.addColorStop(0.5, '#c6cfdd'); mg.addColorStop(0.78, '#4a5366'); mg.addColorStop(1, '#b3bdcd');
+  x.lineWidth = lw; x.strokeStyle = mg; x.beginPath(); x.arc(CX, CY, R, 0, TAU); x.stroke();
+  x.lineWidth = lw * 0.42; x.strokeStyle = 'rgba(8,12,26,.88)'; x.beginPath(); x.arc(CX, CY, R, 0, TAU); x.stroke();
+  x.lineWidth = 1.5; x.strokeStyle = 'rgba(255,255,255,.6)'; x.beginPath(); x.arc(CX, CY, R + lw / 2, 0, TAU); x.stroke();
+  x.strokeStyle = 'rgba(255,255,255,.25)'; x.beginPath(); x.arc(CX, CY, R - lw / 2, 0, TAU); x.stroke();
+  x.lineWidth = lw * 0.16; x.strokeStyle = '#27304c'; x.beginPath(); x.arc(CX, CY, R - lw * 0.78, 0, TAU); x.stroke();
+  // ticks
+  x.lineCap = 'round';
+  for (let i = 0; i < 36; i++) {
+    const a = i / 36 * TAU, big = i % 3 === 0, r1 = R - lw * 1.0, r2 = R - lw * (big ? 1.6 : 1.3);
+    x.strokeStyle = big ? 'rgba(210,220,240,.75)' : 'rgba(160,175,205,.35)'; x.lineWidth = big ? 2.5 : 1.5;
+    x.beginPath(); x.moveTo(CX + Math.sin(a) * r1, CY - Math.cos(a) * r1); x.lineTo(CX + Math.sin(a) * r2, CY - Math.cos(a) * r2); x.stroke();
+  }
+  // ball sprite
+  const s = Math.ceil(BR * 4.6), c = s / 2, [bc, b] = makeCanvas(s, s);
+  const gg = b.createRadialGradient(c, c, BR * 0.6, c, c, s / 2);
+  gg.addColorStop(0, 'rgba(255,60,40,.65)'); gg.addColorStop(1, 'rgba(255,30,30,0)');
+  b.fillStyle = gg; b.fillRect(0, 0, s, s);
+  const bg = b.createRadialGradient(c - BR * 0.35, c - BR * 0.4, BR * 0.1, c, c, BR);
+  bg.addColorStop(0, '#ffd6ce'); bg.addColorStop(0.28, '#ff4a3a'); bg.addColorStop(0.78, '#cc0e19'); bg.addColorStop(1, '#600007');
+  b.fillStyle = bg; b.beginPath(); b.arc(c, c, BR, 0, TAU); b.fill();
+  b.fillStyle = 'rgba(255,255,255,.78)'; b.beginPath(); b.ellipse(c - BR * 0.32, c - BR * 0.42, BR * 0.34, BR * 0.18, -0.6, 0, TAU); b.fill();
+  ballSpr = { c: bc, s };
+  // flash sprite
+  const [gc, gx] = makeCanvas(128, 128, 1);
+  const fg = gx.createRadialGradient(64, 64, 0, 64, 64, 64);
+  fg.addColorStop(0, 'rgba(255,255,235,1)'); fg.addColorStop(0.2, 'rgba(255,210,90,.85)'); fg.addColorStop(0.5, 'rgba(255,90,30,.3)'); fg.addColorStop(1, 'rgba(255,40,0,0)');
+  gx.fillStyle = fg; gx.fillRect(0, 0, 128, 128); glowSpr = gc;
+}
+
+function drawNeedle() {
+  const a = G.ang, ux = Math.sin(a), uy = -Math.cos(a), px = -uy, py = ux;
+  const L = R - BR * 0.2, w = R * 0.036;
+  const col = G.needleRed > 0 ? '#ff4a4a' : (G.needleFlash > 0 ? '#bff6ff' : '#38e1ff');
+  const tx = CX + ux * L, ty = CY + uy * L;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  if (G.state === 'play' || G.state === 'menu') {
+    for (let i = 1; i <= 5; i++) {
+      const ga = a - G.dir * i * 0.03 * (G.spd / 1.4);
+      ctx.globalAlpha = 0.13 * (1 - i / 6); ctx.strokeStyle = col; ctx.lineWidth = w * 1.3;
+      ctx.beginPath(); ctx.moveTo(CX, CY); ctx.lineTo(CX + Math.sin(ga) * L * 0.97, CY - Math.cos(ga) * L * 0.97); ctx.stroke();
+    }
+  }
+  ctx.globalAlpha = 1; ctx.shadowBlur = R * 0.13; ctx.shadowColor = col;
+  const ng = ctx.createLinearGradient(CX, CY, tx, ty);
+  ng.addColorStop(0, col); ng.addColorStop(1, '#ffffff');
+  ctx.fillStyle = ng; ctx.beginPath();
+  ctx.moveTo(CX + px * w, CY + py * w); ctx.lineTo(tx + px * 1.3, ty + py * 1.3); ctx.lineTo(tx - px * 1.3, ty - py * 1.3); ctx.lineTo(CX - px * w, CY - py * w);
+  ctx.closePath(); ctx.fill();
+  ctx.shadowBlur = 0; ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = Math.max(1, w * 0.3);
+  ctx.beginPath(); ctx.moveTo(CX + ux * R * 0.14, CY + uy * R * 0.14); ctx.lineTo(tx, ty); ctx.stroke();
+  ctx.restore();
+  // hub
+  const hr = R * 0.13, hg = ctx.createLinearGradient(CX, CY - hr, CX, CY + hr);
+  hg.addColorStop(0, '#e8eef8'); hg.addColorStop(0.5, '#5d6880'); hg.addColorStop(1, '#c2cad8');
+  ctx.lineWidth = hr * 0.38; ctx.strokeStyle = hg; ctx.beginPath(); ctx.arc(CX, CY, hr, 0, TAU); ctx.stroke();
+  ctx.fillStyle = '#050a18'; ctx.beginPath(); ctx.arc(CX, CY, hr * 0.8, 0, TAU); ctx.fill();
+  ctx.save(); ctx.shadowBlur = R * 0.07; ctx.shadowColor = col; ctx.strokeStyle = col; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(CX, CY, hr * 0.82, 0, TAU); ctx.stroke(); ctx.restore();
+}
+
+function render() {
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  if (G.shake > 0) { const m = G.shake * R * 0.05; ctx.translate((Math.random() - 0.5) * m, (Math.random() - 0.5) * m); }
+  ctx.drawImage(ringLayer, 0, 0, W, H);
+  if (G.ringFlash > 0) {
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = G.ringFlash;
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = R * 0.06; ctx.shadowBlur = R * 0.35; ctx.shadowColor = '#7fd8ff';
+    ctx.beginPath(); ctx.arc(CX, CY, R * (1 + (1 - G.ringFlash) * 0.04), 0, TAU); ctx.stroke(); ctx.restore();
+  }
+  const judging = G.state === 'play';
+  for (const b of G.balls) {
+    if (!b.alive) continue;
+    const p = ballPos(b.a);
+    const t = Math.max(0, Math.min(1, b.sp)), sc = t < 1 ? 1 + 2.7 * Math.pow(t - 1, 3) + 1.7 * Math.pow(t - 1, 2) : 1;
+    if (sc <= 0.01) continue;
+    if (judging && Math.abs(sd(b)) <= G.cfg.win) {
+      ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = 'rgba(255,240,200,.85)'; ctx.lineWidth = 2;
+      ctx.shadowBlur = 12; ctx.shadowColor = '#ffd23f'; ctx.beginPath(); ctx.arc(p.x, p.y, BR * 1.45, 0, TAU); ctx.stroke(); ctx.restore();
+    }
+    const s = ballSpr.s * sc;
+    ctx.drawImage(ballSpr.c, p.x - s / 2, p.y - s / 2, s, s);
+    if (b.red > 0) {
+      ctx.save(); ctx.globalAlpha = Math.min(1, b.red * 2); ctx.strokeStyle = '#ff2a2a'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(p.x, p.y, BR * (1.4 + (0.7 - b.red)), 0, TAU); ctx.stroke(); ctx.restore();
+    }
+  }
+  drawNeedle();
+  FX.draw(ctx);
+  if (G.state === 'ready') {
+    const pulse = 0.6 + 0.4 * Math.sin(G.t * 5);
+    ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#ffd23f'; ctx.shadowColor = '#ffb000'; ctx.shadowBlur = 14;
+    ctx.font = `700 ${Math.round(R * 0.22)}px Oswald, Impact, sans-serif`;
+    ctx.fillText('LEVEL ' + G.L, CX, CY - R * 0.42);
+    ctx.globalAlpha = pulse; ctx.fillStyle = '#ffffff'; ctx.shadowColor = '#38e1ff';
+    ctx.font = `600 ${Math.round(R * 0.12)}px Oswald, Impact, sans-serif`;
+    ctx.fillText('DOKUN VE BAŞLA', CX, CY + R * 0.42);
+    ctx.restore();
+  }
+  if (G.redFlash > 0) {
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    const rg = ctx.createRadialGradient(CX, CY, R * 0.6, CX, CY, Math.max(W, H) * 0.75);
+    rg.addColorStop(0, 'rgba(255,0,0,0)'); rg.addColorStop(1, `rgba(255,20,20,${0.45 * G.redFlash})`);
+    ctx.fillStyle = rg; ctx.fillRect(0, 0, W, H);
+  }
+}
+
+/* ---------- Main loop ---------- */
+let lastFrame = performance.now();
+function update(dt, now) {
+  G.t += dt;
+  G.shake = Math.max(0, G.shake - dt * 2.6);
+  G.ringFlash = Math.max(0, G.ringFlash - dt * 1.2);
+  G.needleRed -= dt; G.needleFlash -= dt; G.redFlash = Math.max(0, G.redFlash - dt * 2.2);
+  for (const b of G.balls) { if (b.delay > 0) b.delay -= dt; else b.sp = Math.min(1, b.sp + dt * 3.5); if (b.red > 0) b.red -= dt; }
+  if (G.state === 'play') {
+    const st = Math.min((now - G.simT) / 1000, 0.05); G.simT = now;
+    advance(st);
+    for (const b of G.balls) {           // a ball passed without a touch = miss
+      if (!b.alive) continue;
+      const d = sd(b);
+      if (b.pd > -G.cfg.win && d <= -G.cfg.win && d > -1.2) {
+        b.pd = d; miss('KAÇTI!', b);
+        if (G.state !== 'play') break;
+        continue;
+      }
+      b.pd = d;
+    }
+  } else if (G.state === 'menu') demo(dt);
+  FX.update(dt);
+}
+function loop(now) {
+  requestAnimationFrame(loop);
+  let dt = (now - lastFrame) / 1000; lastFrame = now;
+  if (!(dt > 0)) dt = 0; if (dt > 0.05) dt = 0.05;
+  if (G.state !== 'paused') update(dt, now);
+  render();
+}
+
+/* ---------- UI ---------- */
+const el = { balls: $('#hBalls'), lvl: $('#hLevel'), hi: $('#hHigh'), score: $('#hScore'), combo: $('#hCombo'), lives: $('#lives'), comboBox: $('#comboBox') };
+const setT = (e, v) => { v = String(v); if (e.textContent !== v) e.textContent = v; };
+function hud() {
+  const menu = G.state === 'menu' || G.state === 'splash';
+  setT(el.balls, menu ? levelCfg(Store.d.lvl).n : aliveCount());
+  setT(el.lvl, menu ? Store.d.lvl : G.L);
+  setT(el.hi, fmt(Math.max(Store.d.hs, menu ? 0 : G.score)));
+  setT(el.score, fmt(G.score));
+  setT(el.combo, 'x' + G.combo);
+  el.comboBox.classList.toggle('hot', G.combo >= 3);
+  [...el.lives.children].forEach((h, i) => h.classList.toggle('off', i >= G.lives));
+}
+function setMode(m) { $('#app').dataset.mode = m; }
+function setBubble(on, txt) { $('#bubble').classList.toggle('hide', !on); if (txt) $('#bubT').textContent = txt; }
+function closeOverlays() { document.querySelectorAll('.ov.on').forEach(o => o.classList.remove('on')); }
+function openOv(id) { closeOverlays(); $(id).classList.add('on'); const b = $(id + ' .btn.gold'); if (b) try { b.focus({ preventScroll: true }); } catch (e) {} }
+let toastT = 0;
+function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('on'), 1800); }
+
+function goMenu() {
+  closeOverlays(); G.state = 'menu'; G.combo = 0; FX.clear();
+  setMode('menu'); setBubble(true, 'İbre topa geldiğinde'); demoReset();
+  const sub = $('#startSub'); sub.hidden = Store.d.lvl <= 1; sub.textContent = 'LEVEL ' + Store.d.lvl;
+  syncSettings(); hud();
+}
+function pause() {
+  if (G.state !== 'play' && G.state !== 'ready') return;
+  G.prev = G.state; G.state = 'paused';
+  setT($('#pLvl'), G.L); setT($('#pScore'), fmt(G.score)); openOv('#ovPause');
+}
+function resume() {
+  if (G.state !== 'paused') return;
+  closeOverlays(); G.state = G.prev; G.simT = performance.now(); resetPD();
+}
+function showLevelOverlay() {
+  setT($('#lLvl'), G.L + 1); setT($('#lScore'), fmt(G.score)); setT($('#lBonus'), '+' + fmt(G.lastBonus));
+  setT($('#lPerf'), G.perfects + '/' + G.balls.length); setT($('#lCombo'), 'x' + G.maxCombo);
+  $('#lStars').innerHTML = [0, 1, 2].map(i => `<svg viewBox="0 0 24 24" class="${i < G.lives ? 'on' : ''}" style="animation-delay:${0.15 + i * 0.15}s"><path d="M12 2l3 6.6 7.2.8-5.4 4.9 1.5 7.1L12 17.8 5.7 21.4l1.5-7.1L1.8 9.4 9 8.6z"/></svg>`).join('');
+  openOv('#ovLevel');
+}
+function showOver() {
+  setT($('#oScore'), fmt(G.score)); setT($('#oHigh'), fmt(Store.d.hs)); setT($('#oLvl'), G.L); setT($('#oCombo'), 'x' + G.maxCombo);
+  $('#oRec').hidden = !G.newRecord; openOv('#ovOver');
+}
+let settingsFrom = null, resetArmed = false;
+function syncSettings() {
+  $('#swSound').setAttribute('aria-pressed', Store.d.sound); $('#swVib').setAttribute('aria-pressed', Store.d.vib);
+  $('#sndBtn').classList.toggle('off', !Store.d.sound); setT($('#sLvl'), Store.d.lvl);
+}
+function openSettings() {
+  settingsFrom = G.state === 'paused' ? '#ovPause' : null;
+  resetArmed = false; $('#resetBtn').textContent = 'İLERLEMEYİ SIFIRLA';
+  syncSettings(); openOv('#ovSettings');
+}
+function openRecords() {
+  setT($('#rHigh'), fmt(Store.d.hs)); setT($('#rBest'), Store.d.best); setT($('#rPops'), fmt(Store.d.pops));
+  setT($('#rCombo'), 'x' + Store.d.maxCombo); setT($('#rCont'), Store.d.lvl); openOv('#ovRecords');
+}
+
+const actions = {
+  start: () => { Sfx.start(); startLevel(Store.d.lvl, 'new'); },
+  fromOne: () => { Store.d.lvl = 1; Store.save(); startLevel(1, 'new'); },
+  pause, resume,
+  restart: () => startLevel(G.L, 'restart'),
+  retry: () => startLevel(G.L, 'new'),
+  next: () => startLevel(G.L + 1, 'next'),
+  menu: goMenu,
+  settings: openSettings,
+  closeSettings: () => { if (settingsFrom) openOv(settingsFrom); else closeOverlays(); hud(); },
+  records: openRecords,
+  closeRecords: closeOverlays,
+  sound: () => { Store.d.sound = !Store.d.sound; Store.save(); syncSettings(); if (Store.d.sound) { Sfx.unlock(); Sfx.click(); } },
+  vib: () => { Store.d.vib = !Store.d.vib; Store.save(); syncSettings(); vib(30); },
+  reset: () => {
+    const b = $('#resetBtn');
+    if (!resetArmed) { resetArmed = true; b.textContent = 'EMİN MİSİN? TEKRAR DOKUN'; return; }
+    Object.assign(Store.d, { hs: 0, lvl: 1, best: 1, pops: 0, maxCombo: 0 }); Store.save();
+    resetArmed = false; b.textContent = 'SIFIRLANDI ✓'; syncSettings(); hud();
+    const sub = $('#startSub'); sub.hidden = true;
+  },
+  ad: () => toast('Reklam alanı – yer tutucu')
+};
+$('#app').addEventListener('click', e => {
+  const b = e.target.closest('[data-a]'); if (!b) return;
+  Sfx.unlock(); if (b.dataset.a !== 'sound') Sfx.click();
+  const f = actions[b.dataset.a]; if (f) f();
+});
+
+// Touch / mouse: the whole game area is the button while playing
+$('#game').addEventListener('pointerdown', e => {
+  if (e.button > 0) return;
+  if (e.target.closest('button,.ad')) return;
+  if (G.state !== 'play' && G.state !== 'ready') return;
+  e.preventDefault();
+  const now = performance.now(); let t = e.timeStamp;
+  if (!(t > 0 && t <= now && now - t < 200)) t = now;
+  onTap(t);
+}, { passive: false });
+document.addEventListener('contextmenu', e => e.preventDefault());
+document.addEventListener('keydown', e => {
+  if (e.repeat) return;
+  const k = e.key;
+  if (k === ' ' || k === 'Enter') {
+    if (document.querySelector('.ov.on')) return;           // let focused overlay buttons handle Enter/Space
+    e.preventDefault();
+    if (G.state === 'menu') actions.start();
+    else onTap(performance.now());
+  } else if (k === 'Escape' || k === 'p' || k === 'P') {
+    if (G.state === 'paused') resume(); else pause();
+  }
+});
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+
+const stageObs = new ResizeObserver(() => resize());
+stageObs.observe(stage);
+resize();
+syncSettings();
+
+// Splash → menu
+demoReset(); hud();
+let splashDone = false;
+const endSplash = () => { if (splashDone) return; splashDone = true; $('#splash').classList.add('out'); goMenu(); };
+$('#splash').addEventListener('pointerdown', () => { Sfx.unlock(); endSplash(); });
+const fontsReady = document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve();
+Promise.all([fontsReady, new Promise(r => setTimeout(r, 1400))]).then(endSplash, endSplash);
+setTimeout(endSplash, 3500);
+requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
