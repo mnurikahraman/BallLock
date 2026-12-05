@@ -55,11 +55,14 @@ Alınan kararlar:
 ## 2026-12-06 — GitHub Actions durdu
 Aşama 4 gönderiminde Actions işleri başlamadı. Gerekçe: "recent account payments have failed or your spending limit needs to be increased". Özel depoda macOS dakikaları ücretlidir. Aşama 4'ün iOS kodu bu yüzden henüz derlenmedi.
 
+## 2026-12-06 — Depo herkese açık
+Kullanıcının isteğiyle `mnurikahraman/BallLock` herkese açık yapıldı. Böylece Actions ücretsiz çalışıyor. Commit geçmişi, yazar e-postası da dahil, artık herkes tarafından görülebilir. Depoda gizli anahtar ya da sertifika yok, olmamalı da (`.gitignore`).
+
 ## Açık sorular (kullanıcı karar verecek)
 
 1. ~~En düşük iOS sürümü~~ → iOS 17 (karar verildi).
 2. **Gelir modeli:** reklam (prototipte yer tutucu var; üçüncü taraf SDK ve ATT izni gerekir), tek seferlik "reklamsız" satın alımı, ya da tamamen ücretsiz?
 3. **Oyun adı:** "BALL LOCK" kalacak mı? App Store'da ad çakışması kontrol edilmeli.
 4. ~~Özgünlük özellikleri~~ → hepsi (Aşama 4).
-6. **Actions ödemesi:** harcama sınırını artırmak / ödemeyi düzeltmek, depoyu herkese açık yapmak (açık depolarda Actions ücretsiz) ya da ay başını beklemek.
-5. ~~Derleme~~ → GitHub Actions (karar verildi). Depo görünürlüğü (özel / herkese açık) henüz seçilmedi.
+6. ~~Actions ödemesi~~ → depo herkese açık yapıldı.
+5. ~~Derleme~~ → GitHub Actions; depo herkese açık (2026-12-06).
