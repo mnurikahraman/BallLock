@@ -48,13 +48,15 @@ struct MenuControls: View {
     }
 
     private var tutorial: some View {
-        HStack(alignment: .top, spacing: Spacing.xs) {
+        // Cards share the tallest card's height; chevrons sit centred between them.
+        HStack(alignment: .center, spacing: Spacing.xs) {
             TutorialCard(icon: .tapStep, text: Text("1. İbre topa gelirken ") + Text("dokun!").foregroundStyle(Palette.gold))
             Chevron()
             TutorialCard(icon: .popStep, text: Text("2. Top patlar, ibre ") + Text("yön değiştirir!").foregroundStyle(Palette.gold))
             Chevron()
             TutorialCard(icon: .nextStep, text: Text("3. Diğer ") + Text("topu patlat!").foregroundStyle(Palette.gold))
         }
+        .fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .combine)
     }
 }
@@ -73,7 +75,7 @@ private struct TutorialCard: View {
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .padding(.horizontal, Spacing.xs)
         .padding(.vertical, Spacing.s)
         .background(RoundedRectangle(cornerRadius: 10).fill(Color(hex: 0x060A18, opacity: 0.88)))
@@ -86,7 +88,6 @@ private struct Chevron: View {
         Text(verbatim: "›")
             .font(.display(.title2))
             .foregroundStyle(Palette.gold)
-            .frame(maxHeight: .infinity)
             .accessibilityHidden(true)
     }
 }
