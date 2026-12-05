@@ -40,10 +40,26 @@ SwiftUI'nin `Angle` tipiyle ad çakışmasını önlemek için yeniden adlandır
 - Ayarlardaki anahtarlar `Toggle` değil, prototipteki hap biçiminde özel düğmelerdir; erişilebilirlikte "anahtar" olarak duyurulur.
 - "Kayıtlardan devam" düğmesi "DEVAM ET · LEVEL n" biçimindedir. Böylece Türkçe ek uyumu sorunu ("2'DEN", "3'TEN") ortadan kalkar.
 
+## 2026-12-06 — Aşama 4: özgünlük
+Kullanıcı bütün adayları seçti ve iki şey daha istedi: "oyunu sürükleyici yap" ve "çemberi kilit gibi yap, bölüm geçince kilit açılma animasyonu olsun". Kurallar `docs/PLAN.md` bölüm 4'te.
+
+Alınan kararlar:
+- **Dönen çember:** Çekirdek, açıları çemberin kendi çerçevesinde tutar (`needleAngle`, `Ball.angle`). Çemberin dönüşü yalnızca `ringAngle`'a eklenir. İbre bu çerçevede `yön·hız − dönme` ile ilerler. Böylece isabet aralığı ve "kaçtı" kontrolü değişmedi; ekran açısı `worldAngle` ile hesaplanır.
+- **Çift top:** İlk vuruştan sonra ibre yön değiştirir ve hemen topun aralığından uzaklaşır. Kural değişmeseydi bu anında "KAÇTI!" sayılırdı. Bu yüzden top, ibre aralığından çıkana kadar korunur (`isGuarded`). Hızlı bir ikinci dokunuş da bu topu vurmaz, ıska sayılır.
+- **Bomba:** Bomba hedef değildir: `aliveCount` ve HUD'daki "TOP" sayısı bombaları saymaz. Bombaya dokunmak `.miss(.bomb)` olur.
+- **Yeni türlerin ilk leveli** boss levelleriyle (5, 10) çakışmasın diye 3, 4, 7, 8 seçildi.
+- **Günlük kilit:** Gün numarası 2000-01-01'den bu yana geçen günlerdir; oyuncunun yerel tarihine göre hesaplanır (Gregoryen takvim). Günlük skor kampanya rekoruna yazılmaz ve kampanya levelini değiştirmez.
+- **Kilit kolu** çizim için kadranın yukarısında yer ister. Kadran yarıçapı `min(genişlik·0,41, yükseklik·0,33)` oldu ve merkez biraz aşağı kaydı. Menüdeki "DOKUN!" balonu sola alındı.
+- **Kasa teması** her 10 levelde bir değişir. Günlük kilit, gün numarasına göre bir tema seçer.
+
+## 2026-12-06 — GitHub Actions durdu
+Aşama 4 gönderiminde Actions işleri başlamadı. Gerekçe: "recent account payments have failed or your spending limit needs to be increased". Özel depoda macOS dakikaları ücretlidir. Aşama 4'ün iOS kodu bu yüzden henüz derlenmedi.
+
 ## Açık sorular (kullanıcı karar verecek)
 
 1. ~~En düşük iOS sürümü~~ → iOS 17 (karar verildi).
 2. **Gelir modeli:** reklam (prototipte yer tutucu var; üçüncü taraf SDK ve ATT izni gerekir), tek seferlik "reklamsız" satın alımı, ya da tamamen ücretsiz?
 3. **Oyun adı:** "BALL LOCK" kalacak mı? App Store'da ad çakışması kontrol edilmeli.
-4. **Özgünlük özellikleri:** `PLAN.md` bölüm 4'teki adaylardan hangileri?
+4. ~~Özgünlük özellikleri~~ → hepsi (Aşama 4).
+6. **Actions ödemesi:** harcama sınırını artırmak / ödemeyi düzeltmek, depoyu herkese açık yapmak (açık depolarda Actions ücretsiz) ya da ay başını beklemek.
 5. ~~Derleme~~ → GitHub Actions (karar verildi). Depo görünürlüğü (özel / herkese açık) henüz seçilmedi.

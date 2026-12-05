@@ -33,14 +33,28 @@ Bu tablo `BallLockCore` testlerinde sabitlenir.
 4. **Pencereler:** Duraklatıldı · Bölüm tamamlandı (yıldız, istatistik) · Oyun bitti (yeni rekor rozeti) · Ayarlar (ses, titreşim, ilerlemeyi sıfırla) · Rekorlar.
 5. Uygulama arka plana geçince oyun otomatik duraklar.
 
-## 4. Özgünlük (mağaza için gerekli)
+## 4. Özgünlük (Aşama 4, kullanıcı hepsini seçti)
 
-Temel mekanik bilinen bir türden geliyor. App Store'da "kopya" sayılmamak için kendi farklarımız olmalı. Adaylar (kullanıcı seçecek):
+**Kilit görünümü.** Kadran yuvarlak bir asma kilit gibi çizilir: çemberin üstünde metal bir kilit kolu (U) durur, göbekte anahtar deliği vardır. Bölüm başında kol açık konumdan "klak" sesiyle kapanır. Bölüm bitince kol yukarı fırlayıp yana döner, anahtar deliği altın rengi parlar ve kıvılcımlar çıkar. Menüdeki demo da her turun sonunda kilidi açar.
 
-- **Özel toplar:** altın top (çift puan), buz top (ibreyi kısa süre yavaşlatır), çift top (iki dokunuş ister), bomba top (dokunma, kaçır).
-- **Kasa temaları / dünyalar:** her 10 levelde yeni kasa görünümü ve renk paleti.
-- **Elle tasarlanmış bölümler:** rastgele üretimin yanında, desenli "boss kilitleri".
-- **Günlük kilit:** herkese aynı tohumla üretilen günlük bölüm + Game Center liderlik tablosu.
+**Özel toplar** (`BallKind`). Her tür ilk kez çıktığı levelde mutlaka bulunur ve hazır ekranında "YENİ: …" diye tanıtılır.
+
+| Tür | İlk level | Kural |
+|---|---|---|
+| Altın | 3 | Puan ×2 |
+| Buz | 4 | İbre 2,5 sn boyunca %55 hızla döner, kadran buzlanır |
+| Çift | 7 | İki vuruş ister. İlk vuruşta çatlar ve ibre döner; ibre topun aralığından çıkana kadar o top ne vurulur ne "kaçtı" sayılır |
+| Bomba | 8 | Dokunursan can gider ve bomba patlar, ibre dönmez. Geçmesine izin vermek serbesttir. Bölümü bitirmek için patlatılması gerekmez; bölüm bitince etkisiz hâle gelir |
+
+Özel top sayısı: L ≥ 3 için `min((topSayısı−1)/2, 1 + (L−3)/4)`. Bir bölümde en fazla 2 bomba olur ve en az 3 hedef top kalır.
+
+**Boss kilitleri** (`BossLock`). Her 5. level bir boss'tur. Toplar elle tasarlanmış desende dizilir ve **çember döner**: toplar ve ibre birlikte dönerken ibre kendi hızını korur. Desenler sırayla değişir: Çark (5), Altın Taç (10), İkizler (15), Mayın Tarlası (20), sonra baştan. Dönme hızı `min(0,25 + 0,03·k, hız·0,3)` rad/sn'dir ve yönü her boss'ta değişir. Boss bonusu ×2'dir.
+
+**Kasa temaları** (`VaultTheme`). Her 10 level bir bölümdür (`LevelConfig.chapter`) ve kendi renk paleti vardır: Gece Mavisi, Zümrüt, Ametist, Kor, Altın Kasa. Yeni bölüme geçerken "YENİ KASA: …" rozeti çıkar ve arka plan yumuşak geçişle değişir.
+
+**Günlük kilit** (`DailyLock`). Herkese aynı tohumla üretilen günlük bölümdür: level 6–12 arası, dönen çember. Yerel takvim gününe göre değişir. Tekrar oynanabilir; günün en iyi skoru ve yıldızı saklanır. Kilit açılan ardışık günler **seri** olur. Game Center liderlik tablosu Aşama 5'te eklenecek.
+
+**Sürükleyicilik.** Kombo 6'dan sonra "ateş" modu başlar: halonun etrafında altın bir nabız atar, ibre altına döner. Yeni türler için sesler eklendi (kilit kapanma ve açılma, altın, buz, çatlama, bomba). Bomba patlaması büyük ve kırmızıdır.
 
 ## 5. Aşamalar
 
@@ -50,5 +64,5 @@ Temel mekanik bilinen bir türden geliyor. App Store'da "kopya" sayılmamak içi
 | **1. Çekirdek** | `BallLockCore`: açı matematiği, LevelConfig, LevelGenerator, GameSession (durum makinesi, isabet/ıska, kombo, puan, can, bonus, yıldız), DemoPlayer, PlayerProgress; 36 test | Windows `swift test` | ✅ 2026-12-05 |
 | **2. iOS iskeleti** | `project.yml`, App, GameModel, Canvas ile kadran/top/ibre çizimi, dokunma, HUD, duraklat / bölüm bitti / oyun bitti pencereleri, kayıt, temel titreşim; GitHub Actions | macOS derlemesi | ✅ 2026-12-05 (Actions'ta derlendi; 5 uygulama + 36 çekirdek testi geçti; cihazda/simülatörde elle oynanmadı) |
 | **3. Cila** | Parçacık efektleri, sarsıntı, sesler (AVAudioEngine), titreşim, HUD, menü, pencereler, kayıt, açılış ekranı, Oswald fontu gömülü | Simülatör / cihaz | 🟡 Oswald fontu dışında bitti; Actions'ta derlendi (13 uygulama + 43 çekirdek testi geçti); elle oynanmadı |
-| **4. Özgünlük** | Bölüm 4'ten seçilen özellikler | Simülatör / cihaz | ⏳ |
+| **4. Özgünlük** | Kilit görünümü + açılma animasyonu, özel toplar, boss kilitleri, kasa temaları, günlük kilit + seri, kombo ateşi | Simülatör / cihaz | 🟡 Yazıldı; çekirdekte 63 test geçiyor (Windows). iOS kodu **derlenmedi**: GitHub Actions ödeme/harcama sınırı yüzünden iş başlatmıyor (2026-12-06) |
 | **5. Mağaza** | Gelir modeli, Game Center, uygulama ikonu, gizlilik etiketi, ekran görüntüleri, TestFlight | TestFlight | ⏳ |

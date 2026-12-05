@@ -197,7 +197,7 @@ struct GameModelTests {
         #expect(h.model.session.phase == .cleared)
         #expect(h.model.missCount == 0)
         #expect(h.sound.played.contains(.unlock) && h.sound.played.contains(.gold))
-        #expect(h.model.lockOpen(at: t + GameModel.lockOpenDuration) == 1)
+        #expect(h.model.lockOpen(at: t + GameModel.lockOpenDuration + 0.01) == 1)
         #expect(h.model.frame(at: t + 0.35).lockOpen > 0)
 
         h.model.tick(to: t + 0.6)
@@ -210,7 +210,7 @@ struct GameModelTests {
         h.model.continueFromOverlay()
         #expect(h.model.session.level == 11 && h.model.theme.index == 1)
         #expect(h.model.lockOpen(at: h.clock.now) == 1, "the shackle starts open and slams shut")
-        #expect(h.model.lockOpen(at: h.clock.now + GameModel.lockCloseDuration) == 0)
+        #expect(h.model.lockOpen(at: h.clock.now + GameModel.lockCloseDuration + 0.01) == 0)
     }
 
     @Test func dailyLockIsSharedAndKeepsTheCampaignApart() {
