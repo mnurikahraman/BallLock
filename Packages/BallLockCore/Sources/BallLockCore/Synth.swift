@@ -64,12 +64,20 @@ public enum SoundEffect: Hashable, Sendable {
     case gameOver
     case click
     case start
+    /// Shackle slamming shut at a level start.
+    case lockClose
+    /// Shackle springing open when a level is cleared.
+    case unlock
+    case gold
+    case ice
+    case crack
+    case bomb
 
     /// Hit pitch rises one semitone per combo step up to this many.
     public static let maxComboPitch = 14
 
     public static var allCases: [SoundEffect] {
-        (0...maxComboPitch).map { SoundEffect.hit(combo: $0) } + [.perfect, .miss, .levelCleared, .gameOver, .click, .start]
+        (0...maxComboPitch).map { SoundEffect.hit(combo: $0) } + [.perfect, .miss, .levelCleared, .gameOver, .click, .start, .lockClose, .unlock, .gold, .ice, .crack, .bomb]
     }
 
     /// Same sound, with the combo clamped to a pre-rendered variant.
@@ -113,6 +121,37 @@ public enum SoundEffect: Hashable, Sendable {
                 Tone(660, 0.08, .triangle, volume: 0.15),
                 Tone(990, 0.12, .triangle, volume: 0.15, delay: 0.07),
             ])
+        case .lockClose:
+            // Metallic clack timed with the shackle landing (~0.25 s after the level starts).
+            return SoundRecipe(
+                tones: [Tone(180, 0.12, .square, volume: 0.1, slide: 0.6, delay: 0.24), Tone(2400, 0.05, .triangle, volume: 0.08, delay: 0.24)],
+                noises: [NoiseBurst(0.07, volume: 0.25, centerFrequency: 3200, delay: 0.24)]
+            )
+        case .unlock:
+            return SoundRecipe(
+                tones: [Tone(240, 0.1, .square, volume: 0.1, slide: 1.6), Tone(1568, 0.3, .sine, volume: 0.12, delay: 0.12)],
+                noises: [NoiseBurst(0.09, volume: 0.25, centerFrequency: 2600)]
+            )
+        case .gold:
+            return SoundRecipe(tones: [
+                Tone(1760, 0.12, .sine, volume: 0.12),
+                Tone(2637, 0.22, .sine, volume: 0.1, delay: 0.06),
+            ])
+        case .ice:
+            return SoundRecipe(
+                tones: [Tone(2093, 0.4, .sine, volume: 0.1, slide: 0.5)],
+                noises: [NoiseBurst(0.35, volume: 0.12, centerFrequency: 6000)]
+            )
+        case .crack:
+            return SoundRecipe(
+                tones: [Tone(320, 0.08, .square, volume: 0.08, slide: 0.7)],
+                noises: [NoiseBurst(0.1, volume: 0.3, centerFrequency: 1800)]
+            )
+        case .bomb:
+            return SoundRecipe(
+                tones: [Tone(90, 0.5, .sawtooth, volume: 0.2, slide: 0.4)],
+                noises: [NoiseBurst(0.5, volume: 0.35, centerFrequency: 300)]
+            )
         }
     }
 }

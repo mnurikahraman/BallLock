@@ -8,9 +8,14 @@ struct HUDView: View {
         let hud = model.hud
         VStack(spacing: Spacing.s) {
             HStack(spacing: Spacing.s) {
-                StatPanel(title: "TOP", value: "\(hud.ballsLeft)", glow: Palette.red)
-                LevelBadge(level: hud.level)
-                StatPanel(title: "REKOR", value: hud.highScore.formatted(), glow: Palette.blue, valueColor: Palette.gold)
+                StatPanel(title: "TOP", value: "\(hud.ballsLeft)", glow: Color(hex: model.theme.neonLeft))
+                LevelBadge(title: hud.isDaily ? "GÜNLÜK" : "LEVEL", level: hud.level)
+                StatPanel(
+                    title: hud.isDaily ? "BUGÜN EN İYİ" : "REKOR",
+                    value: hud.highScore.formatted(),
+                    glow: Color(hex: model.theme.neonRight),
+                    valueColor: Palette.gold
+                )
             }
             HStack {
                 if model.screen == .game {
@@ -70,11 +75,12 @@ struct StatPanel: View {
 }
 
 struct LevelBadge: View {
+    var title: LocalizedStringKey = "LEVEL"
     let level: Int
 
     var body: some View {
         VStack(spacing: 0) {
-            Text("LEVEL")
+            Text(title)
                 .font(.display(.caption, weight: .semibold))
                 .foregroundStyle(Palette.label)
             Text(verbatim: "\(level)")

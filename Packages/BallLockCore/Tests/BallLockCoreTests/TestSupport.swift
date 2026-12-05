@@ -16,21 +16,29 @@ func play(_ session: inout GameSession, from: Double, to: Double, frame: Double 
     return events
 }
 
-/// Lets the needle reach the nearest ball ahead and taps exactly on it.
+/// Lets the needle reach the nearest poppable ball ahead (no bombs, no guarded balls) and taps
+/// `offset` radians before it. Steps in small frames so ring spin and ice slow-downs are followed.
 /// Returns the tap time and the tap's events.
 @discardableResult
 func popNextBall(_ session: inout GameSession, now: Double, offset: Double = 0) -> (time: Double, events: [GameEvent]) {
-    // Distance the needle still has to travel in its direction (may be more than half a turn).
-    let ahead = session.balls
-        .filter(\.isAlive)
-        .map { ball -> Double in
-            let d = session.signedDistance(to: ball)
-            return d >= 0 ? d : d + DialMath.tau
-        }
-        .min() ?? 0
-    let target = now + (ahead - offset) / session.speed
-    play(&session, from: now, to: target)
-    return (target, session.tap(at: target))
+    func ahead(_ s: GameSession) -> Double {
+        s.balls
+            .filter { $0.isAlive && !$0.isGuarded && $0.kind.isTarget }
+            .map { ball -> Double in
+                let d = s.signedDistance(to: ball)
+                return d >= 0 ? d : d + DialMath.tau
+            }
+            .min() ?? 0
+    }
+    var t = now
+    for _ in 0..<100_000 {
+        let remaining = ahead(session) - offset
+        if remaining <= 1e-12 { break }
+        let relative = session.currentSpeed - Double(session.direction) * session.ringSpin
+        t += min(1.0 / 240, remaining / relative)
+        session.advance(to: t)
+    }
+    return (t, session.tap(at: t))
 }
 
 /// A started level-1 session (needle moving) at time `t0`.

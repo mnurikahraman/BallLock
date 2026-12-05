@@ -11,7 +11,9 @@ struct RootView: View {
         let vibrate = model.progress.vibrationOn
 
         ZStack {
-            background
+            VaultBackground(theme: model.theme)
+                .id(model.theme.index)
+                .transition(.opacity)
 
             if model.screen != .splash {
                 VStack(spacing: Spacing.s) {
@@ -45,6 +47,7 @@ struct RootView: View {
         .animation(Motion.overlay, value: model.overlay)
         .animation(Motion.overlay, value: model.sheet)
         .animation(.easeOut(duration: 0.5), value: model.screen)
+        .animation(.easeInOut(duration: 1.2), value: model.theme)
         .onAppear {
             model.setReduceMotion(reduceMotion)
             #if DEBUG
@@ -62,22 +65,6 @@ struct RootView: View {
         .sensoryFeedback(trigger: model.clearCount) { _, _ in vibrate ? .success : nil }
     }
 
-    private var background: some View {
-        ZStack {
-            RadialGradient(
-                colors: [Palette.backgroundTop, Palette.backgroundMid, Palette.background],
-                center: UnitPoint(x: 0.5, y: 0.45),
-                startRadius: 0,
-                endRadius: 560
-            )
-            // Red / blue neon light leaking in from the corners, as in the prototype.
-            LinearGradient(colors: [Palette.red.opacity(0.4), .clear], startPoint: .topLeading, endPoint: UnitPoint(x: 0.35, y: 0.25))
-            LinearGradient(colors: [Palette.blue.opacity(0.45), .clear], startPoint: .topTrailing, endPoint: UnitPoint(x: 0.65, y: 0.25))
-            LinearGradient(colors: [Palette.red.opacity(0.3), .clear], startPoint: .bottomLeading, endPoint: UnitPoint(x: 0.3, y: 0.8))
-            LinearGradient(colors: [Palette.blue.opacity(0.35), .clear], startPoint: .bottomTrailing, endPoint: UnitPoint(x: 0.7, y: 0.8))
-        }
-        .ignoresSafeArea()
-    }
 }
 
 /// The dial. During a game the whole area is the button: a touch counts the moment the finger lands.
@@ -97,7 +84,8 @@ struct DialStage: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .overlay(alignment: .topTrailing) {
+        .overlay(alignment: .topLeading) {
+            // Leading side: the padlock shackle sits top centre.
             if model.screen == .menu {
                 HintBubble()
                     .padding(.top, Spacing.xs)

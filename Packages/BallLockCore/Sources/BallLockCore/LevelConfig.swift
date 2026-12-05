@@ -19,6 +19,8 @@ public struct LevelConfig: Equatable, Sendable {
     /// Minimum angular gap between balls so hit windows never overlap.
     public let minGap: Double
     public let ballCount: Int
+    /// Every 10 levels form a chapter with its own vault look (0-based).
+    public var chapter: Int { (level - 1) / 10 }
 
     public init(level rawLevel: Int) {
         let level = max(1, rawLevel)

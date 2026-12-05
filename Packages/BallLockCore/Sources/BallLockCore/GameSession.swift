@@ -24,6 +24,8 @@ public enum MissKind: Equatable, Sendable {
     case late
     /// A ball left the window without a tap ("KAÇTI!").
     case passed
+    /// Tapped a bomb ("BOMBA!").
+    case bomb
 }
 
 /// What happened during a `tap` or `advance`, for the app to turn into effects and sound.
@@ -36,12 +38,25 @@ public enum GameEvent: Equatable, Sendable {
 }
 
 public struct Ball: Equatable, Sendable {
+    /// Position on the ring, in the ring's own frame (see `GameSession.ringAngle`).
     public let angle: Double
+    public let kind: BallKind
     public internal(set) var isAlive = true
+    public internal(set) var hitsLeft: Int
+    /// Set by the first hit on a double ball: it cannot be hit or missed again until the
+    /// needle has left its window, so the reversal right after the hit is not a "KAÇTI!".
+    public internal(set) var isGuarded = false
     /// Signed distance at the last check, used to detect a ball leaving the window.
     var lastDistance = 0.0
 
-    public init(angle: Double) { self.angle = angle }
+    public init(angle: Double, kind: BallKind = .normal) {
+        self.angle = angle
+        self.kind = kind
+        hitsLeft = kind.hitsNeeded
+    }
+
+    /// A double ball that has taken its first hit.
+    public var isCracked: Bool { kind == .double && hitsLeft < kind.hitsNeeded }
 }
 
 /// The rules of one level, driven by an external clock (seconds, any origin).
@@ -61,6 +76,11 @@ public struct GameSession: Sendable {
     public static let comboStepCap = 20
     public static let levelBonusPerLevel = 250
     public static let levelBonusPerLife = 150
+    public static let goldMultiplier = 2
+    /// An ice ball slows the needle to this share of its speed…
+    public static let iceSlowFactor = 0.55
+    /// …for this many seconds.
+    public static let iceDuration = 2.5
 
     public private(set) var phase: GamePhase = .ready
     public private(set) var level = 1
@@ -77,10 +97,32 @@ public struct GameSession: Sendable {
     public private(set) var perfects = 0
     public private(set) var lastBonus = 0
     public private(set) var simTime = 0.0
+    /// Rotation of the ring and its balls; ball and needle angles are in the ring's frame.
+    public private(set) var ringAngle = 0.0
+    public private(set) var ringSpin = 0.0
+    public private(set) var isBoss = false
+    /// The needle runs slowed (ice ball) until this moment.
+    public private(set) var slowUntil = -Double.infinity
 
     public init() {}
 
-    public var aliveCount: Int { balls.reduce(0) { $0 + ($1.isAlive ? 1 : 0) } }
+    /// Target balls still to pop (bombs do not count).
+    public var aliveCount: Int { balls.reduce(0) { $0 + ($1.isAlive && $1.kind.isTarget ? 1 : 0) } }
+
+    /// The needle's speed right now, including an ice slow-down.
+    public var currentSpeed: Double { isSlowed ? speed * Self.iceSlowFactor : speed }
+
+    public var isSlowed: Bool { simTime < slowUntil }
+
+    /// 1 right after an ice hit, falling to 0 when the slow-down ends.
+    public func slowRemaining(at time: Double) -> Double {
+        guard slowUntil > time else { return 0 }
+        return min(1, (slowUntil - time) / Self.iceDuration)
+    }
+
+    /// Screen angle of a ball / of the needle (ring frame plus ring rotation).
+    public func worldAngle(of ball: Ball) -> Double { DialMath.wrap(ball.angle + ringAngle) }
+    public var worldNeedleAngle: Double { DialMath.wrap(needleAngle + ringAngle) }
 
     /// Positive when the ball is ahead of the needle in its current direction.
     public func signedDistance(to ball: Ball) -> Double {
@@ -89,7 +131,7 @@ public struct GameSession: Sendable {
 
     /// True while a tap would pop this ball (used for the highlight ring).
     public func isInHitWindow(_ ball: Ball) -> Bool {
-        phase == .playing && ball.isAlive && abs(signedDistance(to: ball)) <= config.hitWindow
+        phase == .playing && ball.isAlive && !ball.isGuarded && abs(signedDistance(to: ball)) <= config.hitWindow
     }
 
     // MARK: - Starting
@@ -116,10 +158,14 @@ public struct GameSession: Sendable {
         combo = 0
         perfects = 0
         lastBonus = 0
-        balls = layout.angles.map { Ball(angle: $0) }
+        balls = zip(layout.angles, layout.kinds).map { Ball(angle: $0, kind: $1) }
         needleAngle = LevelGenerator.needleStart(for: layout.angles)
         direction = layout.direction
         speed = config.speed
+        ringAngle = 0
+        ringSpin = layout.ringSpin
+        isBoss = layout.isBoss
+        slowUntil = -.infinity
         phase = .ready
         resetDistances()
     }
@@ -154,7 +200,7 @@ public struct GameSession: Sendable {
         var nearest: Int?
         var nearestAbs = Double.infinity
         var nearestSigned = 0.0
-        for i in balls.indices where balls[i].isAlive {
+        for i in balls.indices where balls[i].isAlive && !balls[i].isGuarded {
             let signed = signedDistance(to: balls[i])
             if abs(signed) < nearestAbs {
                 nearest = i
@@ -165,7 +211,12 @@ public struct GameSession: Sendable {
 
         var events: [GameEvent] = []
         if let i = nearest, nearestAbs <= config.hitWindow {
-            hit(i, distance: nearestAbs, events: &events)
+            if balls[i].kind == .bomb {
+                balls[i].isAlive = false
+                miss(.bomb, ball: i, events: &events)
+            } else {
+                hit(i, distance: nearestAbs, events: &events)
+            }
         } else {
             miss(nearestSigned > 0 ? .early : .late, ball: nil, events: &events)
         }
@@ -186,6 +237,12 @@ public struct GameSession: Sendable {
         let window = config.hitWindow
         for i in balls.indices where balls[i].isAlive {
             let d = signedDistance(to: balls[i])
+            if balls[i].isGuarded || !balls[i].kind.isTarget {
+                // A guarded ball is released once the needle is clear of its window.
+                if abs(d) > window { balls[i].isGuarded = false }
+                balls[i].lastDistance = d
+                continue
+            }
             let crossed = balls[i].lastDistance > -window && d <= -window && d > -Self.passCutoff
             balls[i].lastDistance = d
             if crossed {
@@ -199,22 +256,33 @@ public struct GameSession: Sendable {
     // MARK: - Rules
 
     private mutating func hit(_ index: Int, distance: Double, events: inout [GameEvent]) {
-        balls[index].isAlive = false
+        let kind = balls[index].kind
+        balls[index].hitsLeft -= 1
+        if balls[index].hitsLeft <= 0 {
+            balls[index].isAlive = false
+        } else {
+            balls[index].isGuarded = true
+        }
         let perfect = distance <= config.perfectWindow
         combo += 1
         maxCombo = max(maxCombo, combo)
-        let points = Self.basePoints
+        var points = Self.basePoints
             + (perfect ? Self.perfectBonus : 0)
             + min(combo - 1, Self.comboStepCap) * Self.comboStep
+        if kind == .gold { points *= Self.goldMultiplier }
         score += points
         if perfect { perfects += 1 }
         direction = -direction // core rule: always reverse after a hit
         speed = min(speed * (1 + config.speedRampPerHit), config.maxSpeed)
+        if kind == .ice { slowUntil = simTime + Self.iceDuration }
         events.append(.hit(ball: index, points: points, perfect: perfect, combo: combo))
 
         if aliveCount == 0 {
             phase = .cleared
-            let bonus = Self.levelBonusPerLevel * level + lives * Self.levelBonusPerLife
+            // Bombs left on the ring are defused.
+            for i in balls.indices where balls[i].isAlive { balls[i].isAlive = false }
+            var bonus = Self.levelBonusPerLevel * level + lives * Self.levelBonusPerLife
+            if isBoss { bonus *= BossLock.bonusMultiplier }
             lastBonus = bonus
             score += bonus
             events.append(.levelCleared(bonus: bonus, stars: lives))
@@ -231,8 +299,10 @@ public struct GameSession: Sendable {
         }
     }
 
+    /// In the ring's frame the needle moves at its own speed minus the ring's spin.
     private mutating func move(by dt: Double) {
-        needleAngle = DialMath.wrap(needleAngle + Double(direction) * speed * dt)
+        needleAngle = DialMath.wrap(needleAngle + (Double(direction) * currentSpeed - ringSpin) * dt)
+        ringAngle = DialMath.wrap(ringAngle + ringSpin * dt)
     }
 
     private mutating func resetDistances() {

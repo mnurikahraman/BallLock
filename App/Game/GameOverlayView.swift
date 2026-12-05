@@ -67,23 +67,51 @@ struct GameOverlayView: View {
                 .buttonStyle(SecondaryButtonStyle())
 
             case let .cleared(summary):
-                Text("BÖLÜM TAMAMLANDI!")
-                    .font(.display(.title))
-                    .foregroundStyle(Palette.gold)
-                    .shadow(color: Palette.gold.opacity(0.6), radius: 10)
-                    .multilineTextAlignment(.center)
-                Text("Level \(summary.clearedLevel + 1) kilidi açıldı")
+                Group {
+                    if summary.isDaily {
+                        Text("GÜNLÜK KİLİT AÇILDI!")
+                    } else if summary.isBoss {
+                        Text("BOSS KİLİDİ AÇILDI!")
+                    } else {
+                        Text("BÖLÜM TAMAMLANDI!")
+                    }
+                }
+                .font(.display(.title))
+                .foregroundStyle(Palette.gold)
+                .shadow(color: Palette.gold.opacity(0.6), radius: 10)
+                .multilineTextAlignment(.center)
+                if summary.isDaily {
+                    Label {
+                        Text("Seri: \(summary.dailyStreak) gün")
+                    } icon: {
+                        Image(systemName: "flame.fill").foregroundStyle(Color(hex: 0xFF8A1A))
+                    }
                     .font(.display(.headline, weight: .medium))
                     .foregroundStyle(Palette.mute)
+                } else {
+                    Text("Level \(summary.clearedLevel + 1) kilidi açıldı")
+                        .font(.display(.headline, weight: .medium))
+                        .foregroundStyle(Palette.mute)
+                }
                 StarsView(stars: summary.stars)
                 StatGrid(items: [
                     ("Skor", summary.score.formatted()),
-                    ("Bölüm bonusu", "+" + summary.bonus.formatted()),
+                    (summary.isBoss ? "Boss bonusu" : "Bölüm bonusu", "+" + summary.bonus.formatted()),
                     ("Mükemmel", "\(summary.perfects)/\(summary.balls)"),
                     ("En iyi kombo", "x\(summary.bestCombo)"),
                 ])
-                Button("SONRAKİ BÖLÜM ▶") { model.continueFromOverlay() }
-                    .buttonStyle(PrimaryButtonStyle())
+                if let theme = summary.newTheme {
+                    NoteBadge(icon: "sparkles", text: Text("YENİ KASA: \(theme)"), color: Palette.gold)
+                } else if summary.nextIsBoss {
+                    NoteBadge(icon: "exclamationmark.shield.fill", text: Text("SIRADA: BOSS KİLİDİ"), color: Palette.miss)
+                }
+                if summary.isDaily {
+                    Button("TEKRAR OYNA") { model.continueFromOverlay() }
+                        .buttonStyle(PrimaryButtonStyle())
+                } else {
+                    Button("SONRAKİ BÖLÜM ▶") { model.continueFromOverlay() }
+                        .buttonStyle(PrimaryButtonStyle())
+                }
                 Button("ANA MENÜ") {
                     model.buttonClick()
                     model.goToMenu()
@@ -95,7 +123,7 @@ struct GameOverlayView: View {
                     .font(.display(.largeTitle))
                     .foregroundStyle(Palette.miss)
                     .shadow(color: Palette.miss.opacity(0.6), radius: 10)
-                Text("Canların tükendi")
+                Text(summary.isDaily ? "Günlük kilit açılmadı" : "Canların tükendi")
                     .font(.display(.headline, weight: .medium))
                     .foregroundStyle(Palette.mute)
                 if summary.isNewRecord {
@@ -103,8 +131,8 @@ struct GameOverlayView: View {
                 }
                 StatGrid(items: [
                     ("Skor", summary.score.formatted()),
-                    ("Rekor", summary.highScore.formatted()),
-                    ("Ulaşılan level", "\(summary.level)"),
+                    (summary.isDaily ? "Bugün en iyi" : "Rekor", summary.highScore.formatted()),
+                    (summary.isDaily ? "Kilit leveli" : "Ulaşılan level", "\(summary.level)"),
                     ("En iyi kombo", "x\(summary.bestCombo)"),
                 ])
                 Button("TEKRAR DENE") { model.continueFromOverlay() }
@@ -169,6 +197,8 @@ struct SheetView: View {
                     ("En iyi level", "\(model.progress.bestLevel)"),
                     ("Patlatılan top", model.progress.totalPops.formatted()),
                     ("En iyi kombo", "x\(model.progress.bestCombo)"),
+                    ("Günlük seri", "\(model.progress.dailyStreak(on: model.today())) gün"),
+                    ("En uzun seri", "\(model.progress.bestDailyStreak) gün"),
                 ])
                 Button("DEVAM ET · LEVEL \(model.progress.level)") { model.play() }
                     .buttonStyle(PrimaryButtonStyle())
@@ -226,6 +256,26 @@ private struct SettingRow<Trailing: View>: View {
         .overlay(alignment: .bottom) {
             Rectangle().fill(Color(hex: 0x1D2A50)).frame(height: 1)
         }
+    }
+}
+
+/// One-line highlight on the cleared card (new vault theme, boss ahead).
+private struct NoteBadge: View {
+    let icon: String
+    let text: Text
+    let color: Color
+
+    var body: some View {
+        Label {
+            text
+        } icon: {
+            Image(systemName: icon)
+        }
+        .font(.display(.headline))
+        .foregroundStyle(color)
+        .padding(.horizontal, Spacing.l)
+        .padding(.vertical, Spacing.xs)
+        .overlay(Capsule().stroke(color.opacity(0.7), lineWidth: 1.5))
     }
 }
 

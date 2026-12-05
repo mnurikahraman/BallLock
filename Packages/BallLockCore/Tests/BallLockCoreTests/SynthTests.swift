@@ -6,7 +6,7 @@ struct SynthTests {
     let rate = 44_100.0
 
     @Test func everySoundRendersAudibleAndUnclipped() {
-        #expect(SoundEffect.allCases.count == 21)
+        #expect(SoundEffect.allCases.count == 27)
         for effect in SoundEffect.allCases {
             let samples = Synth.render(effect.recipe, sampleRate: rate)
             let peak = samples.map { abs($0) }.max() ?? 0

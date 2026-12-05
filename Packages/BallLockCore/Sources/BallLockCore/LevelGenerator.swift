@@ -1,12 +1,20 @@
-/// Ball positions and the needle's starting direction for one level.
+/// Ball positions, kinds and the needle's starting direction for one level.
 public struct LevelLayout: Equatable, Sendable {
     public var angles: [Double]
     /// +1 clockwise, -1 counter-clockwise.
     public var direction: Int
+    /// One per angle; missing entries are normal balls.
+    public var kinds: [BallKind]
+    /// The ring (and its balls) turns at this rate, rad/s, clockwise positive.
+    public var ringSpin: Double
+    public var isBoss: Bool
 
-    public init(angles: [Double], direction: Int) {
+    public init(angles: [Double], direction: Int, kinds: [BallKind] = [], ringSpin: Double = 0, isBoss: Bool = false) {
         self.angles = angles
         self.direction = direction >= 0 ? 1 : -1
+        self.kinds = angles.indices.map { $0 < kinds.count ? kinds[$0] : .normal }
+        self.ringSpin = ringSpin
+        self.isBoss = isBoss
     }
 }
 
@@ -19,9 +27,13 @@ public enum LevelGenerator {
         for config: LevelConfig,
         using rng: inout some RandomNumberGenerator
     ) -> LevelLayout {
+        if BossLock.isBoss(level: config.level) {
+            return BossLock.layout(for: config, using: &rng)
+        }
         let angles = angles(count: config.ballCount, minGap: config.minGap, level: config.level, using: &rng)
         let reversed = config.level >= 6 && Double.random(in: 0..<1, using: &rng) < 0.5
-        return LevelLayout(angles: angles, direction: reversed ? -1 : 1)
+        let kinds = SpecialBalls.assign(level: config.level, ballCount: angles.count, using: &rng)
+        return LevelLayout(angles: angles, direction: reversed ? -1 : 1, kinds: kinds)
     }
 
     /// `count` angles, each at least `minGap` from its neighbours; the remaining slack is

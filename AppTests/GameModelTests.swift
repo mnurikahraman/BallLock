@@ -170,6 +170,85 @@ struct GameModelTests {
         #expect(frame.balls.count == 4)
     }
 
+    // MARK: - Phase 4
+
+    /// Ticks the clock and taps each poppable ball as the needle reaches it, until the level ends.
+    private func clearCurrentLevel(_ h: Harness) -> Double {
+        var t = h.clock.now
+        for _ in 0..<20_000 where h.model.session.phase == .playing {
+            t += 1.0 / 120
+            h.clock.now = t
+            h.model.tick(to: t)
+            let s = h.model.session
+            let ready = s.balls.contains {
+                $0.isAlive && !$0.isGuarded && $0.kind.isTarget && abs(s.signedDistance(to: $0)) <= s.config.perfectWindow * 0.5
+            }
+            if ready { h.model.touchDown(at: t) }
+        }
+        return t
+    }
+
+    @Test func clearingABossOpensTheLockAndAnnouncesTheNextVault() {
+        let h = startedGame(level: 10)
+        #expect(h.model.session.isBoss && h.model.session.ringSpin != 0)
+        #expect(h.model.theme.index == 0)
+        #expect(h.model.lockOpen(at: h.clock.now + 1) == 0)
+        let t = clearCurrentLevel(h)
+        #expect(h.model.session.phase == .cleared)
+        #expect(h.model.missCount == 0)
+        #expect(h.sound.played.contains(.unlock) && h.sound.played.contains(.gold))
+        #expect(h.model.lockOpen(at: t + GameModel.lockOpenDuration) == 1)
+        #expect(h.model.frame(at: t + 0.35).lockOpen > 0)
+
+        h.model.tick(to: t + 0.6)
+        h.model.tick(to: t + GameModel.clearedOverlayDelay + 0.01)
+        guard case let .cleared(summary)? = h.model.overlay else {
+            Issue.record("Cleared overlay was not shown")
+            return
+        }
+        #expect(summary.isBoss && summary.newTheme == VaultTheme.forChapter(1).name)
+        h.model.continueFromOverlay()
+        #expect(h.model.session.level == 11 && h.model.theme.index == 1)
+        #expect(h.model.lockOpen(at: h.clock.now) == 1, "the shackle starts open and slams shut")
+        #expect(h.model.lockOpen(at: h.clock.now + GameModel.lockCloseDuration) == 0)
+    }
+
+    @Test func dailyLockIsSharedAndKeepsTheCampaignApart() {
+        let h = makeHarness(level: 3)
+        h.model.finishSplash()
+        h.model.playDaily()
+        let day = h.model.today()
+        #expect(h.model.runMode == .daily(day: day))
+        #expect(h.model.session.level == DailyLock.level(forDay: day))
+        #expect(h.model.session.balls.map(\.angle) == DailyLock.layout(forDay: day).angles)
+        #expect(h.model.hud.isDaily)
+        #expect(h.model.frame(at: h.clock.now).readyIntro != nil)
+
+        h.model.touchDown(at: h.clock.now)
+        for t in [1000.01, 1000.02, 1000.03] {
+            h.clock.now = t
+            h.model.touchDown(at: t)
+        }
+        h.model.tick(to: 1001)
+        guard case let .over(summary)? = h.model.overlay else {
+            Issue.record("Game over overlay was not shown")
+            return
+        }
+        #expect(summary.isDaily && !summary.isNewRecord)
+        #expect(h.store.load().dailyResult(on: day)?.stars == 0)
+        #expect(h.store.load().level == 3 && h.store.load().highScore == 0)
+
+        h.model.goToMenu()
+        #expect(h.model.runMode == .campaign)
+    }
+
+    @Test func todayFollowsTheClock() {
+        let h = makeHarness()
+        let first = h.model.today()
+        h.clock.now += 86_400
+        #expect(h.model.today() == first + 1)
+    }
+
     // MARK: - Settings
 
     @Test func soundSettingSilencesAndPersists() {

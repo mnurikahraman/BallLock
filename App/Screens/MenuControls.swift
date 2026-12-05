@@ -11,6 +11,8 @@ struct MenuControls: View {
                 Color.clear.frame(height: 0)
             }
 
+            DailyButton(model: model)
+
             HStack(spacing: Spacing.m) {
                 RoundIconButton(
                     systemImage: model.progress.soundOn ? "speaker.wave.2.fill" : "speaker.slash.fill",
@@ -58,6 +60,72 @@ struct MenuControls: View {
         }
         .fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// Today's shared lock, with today's result and the running streak.
+private struct DailyButton: View {
+    let model: GameModel
+
+    var body: some View {
+        let today = model.today()
+        let result = model.progress.dailyResult(on: today)
+        let streak = model.progress.dailyStreak(on: today)
+        Button {
+            model.playDaily()
+        } label: {
+            HStack(spacing: Spacing.m) {
+                Image(systemName: "calendar.badge.clock")
+                    .font(.title2)
+                    .foregroundStyle(Palette.cyan)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("GÜNLÜK KİLİT")
+                        .font(.display(.headline))
+                        .foregroundStyle(Palette.ink)
+                    if let result {
+                        Group {
+                            if result.stars > 0 {
+                                Text("Bugün açıldı · \(result.score.formatted()) puan")
+                            } else {
+                                Text("Bugün denendi · tekrar dene")
+                            }
+                        }
+                        .font(.display(.caption, weight: .medium))
+                        .foregroundStyle(Palette.mute)
+                    } else {
+                        Text("Yeni kilit hazır!")
+                            .font(.display(.caption, weight: .semibold))
+                            .foregroundStyle(Palette.gold)
+                    }
+                }
+                Spacer(minLength: Spacing.s)
+                if let result, result.stars > 0 {
+                    HStack(spacing: 1) {
+                        ForEach(0..<3, id: \.self) { index in
+                            Image(systemName: "star.fill")
+                                .font(.caption)
+                                .foregroundStyle(index < result.stars ? Palette.gold : Palette.heartOff)
+                        }
+                    }
+                }
+                if streak > 0 {
+                    Label {
+                        Text("\(streak)")
+                    } icon: {
+                        Image(systemName: "flame.fill")
+                    }
+                    .font(.display(.headline))
+                    .foregroundStyle(Color(hex: 0xFF8A1A))
+                    .accessibilityLabel(Text("Seri: \(streak) gün"))
+                }
+            }
+            .padding(.horizontal, Spacing.l)
+            .frame(maxWidth: .infinity, minHeight: 52)
+            .background(Capsule().fill(Color(hex: 0x060A18, opacity: 0.88)))
+            .overlay(Capsule().stroke(Palette.cyan.opacity(0.7), lineWidth: 2))
+            .shadow(color: Palette.cyan.opacity(0.35), radius: 8)
+        }
+        .buttonStyle(PressScaleButtonStyle())
     }
 }
 

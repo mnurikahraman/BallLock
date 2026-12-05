@@ -160,18 +160,31 @@ jobs:
           shot warmup 5 && rm shots/warmup.png
           shot 01-splash 0.8
           shot 02-menu 3 -scene menu
-          shot 03-game 2.5 -scene autoplay
-          shot 04-game 5.5 -scene autoplay
-          shot 05-paused 2 -scene paused
-          shot 06-cleared 2 -scene cleared
-          shot 07-gameover 2 -scene over
-          shot 08-settings 2 -scene settings
-          shot 09-records 2 -scene records
+          shot 03-daily-menu 3 -scene daily
+          shot 04-game 4 -scene autoplay
+          shot 05-newball 2.5 -scene newball
+          shot 06-specials 6 -scene specials
+          shot 07-bossready 2.5 -scene bossready
+          shot 08-boss 6 -scene boss
+          shot 09-theme 5 -scene theme
+          shot 10-dailyplay 5 -scene dailyplay
+          shot 11-paused 2 -scene paused
+          shot 12-cleared 2 -scene cleared
+          shot 13-gameover 2 -scene over
+          shot 14-records 2 -scene records
+          # A burst through level 1 autoplay to catch the padlock opening.
           xcrun simctl terminate "$UDID" com.balllock.app 2>/dev/null || true
-          xcrun simctl launch "$UDID" com.balllock.app -scene autoplay > /dev/null
+          xcrun simctl launch "$UDID" com.balllock.app -scene unlock > /dev/null
+          sleep 2
+          for i in $(seq -w 1 24); do
+            xcrun simctl io "$UDID" screenshot "shots/unlock-$i.png" > /dev/null
+            sleep 0.25
+          done
+          xcrun simctl terminate "$UDID" com.balllock.app 2>/dev/null || true
+          xcrun simctl launch "$UDID" com.balllock.app -scene unlock > /dev/null
           xcrun simctl io "$UDID" recordVideo --codec h264 --force gameplay.mp4 &
           REC=$!
-          sleep 15
+          sleep 25
           kill -INT $REC; wait $REC || true
           ls -l shots gameplay.mp4
       - name: Upload screenshots
