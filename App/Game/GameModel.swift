@@ -63,6 +63,17 @@ enum GameOverlay: Equatable {
     case over(RunSummary)
 }
 
+/// State of the "Reklamsız" purchase / restore buttons in settings.
+enum PurchaseState: Equatable {
+    case idle
+    case busy
+    case purchased
+    case pending
+    case failed
+    case restored
+    case nothingToRestore
+}
+
 /// A short-lived label drawn on the dial ("+120", "MÜKEMMEL!", "ERKEN!").
 struct FloatingText: Equatable, Sendable {
     enum Style: Sendable { case points, perfect, combo, miss, unlocked }
@@ -110,6 +121,18 @@ final class GameModel {
     private(set) var missCount = 0
     private(set) var clearCount = 0
 
+    /// Monetisation and Game Center (Aşama 5).
+    private(set) var adsRemoved = false
+    private(set) var removeAdsPrice: String?
+    private(set) var purchaseState: PurchaseState = .idle
+    private(set) var privacyOptionsRequired = false
+    /// A full-screen ad is on screen or being opened; overlay buttons wait.
+    private(set) var showingAd = false
+    /// Continues used in this run (`AdPolicy.maxRevivesPerRun`).
+    private(set) var revivesUsed = 0
+    /// The last rewarded ad could not be shown (none loaded, or closed early).
+    private(set) var reviveUnavailable = false
+
     @ObservationIgnored private(set) var session = GameSession()
     @ObservationIgnored private(set) var demo: DemoPlayer
     @ObservationIgnored private(set) var effects = DialEffects()
@@ -125,17 +148,34 @@ final class GameModel {
     @ObservationIgnored private var lockOpening = false
     @ObservationIgnored private var lockChangedAt = -Double.infinity
     @ObservationIgnored private var rng = SystemRandomNumberGenerator()
+    @ObservationIgnored private var gameOversSinceAd = 0
+    @ObservationIgnored private var lastAdAt: Double
+    @ObservationIgnored private var servicesStarted = false
 
     private let store: ProgressStore
     private let sound: any SoundPlaying
+    private let ads: any AdServing
+    private let purchases: any PurchaseServing
+    private let leaderboards: any LeaderboardServing
     private let clock: @MainActor () -> Double
 
     /// - Parameter clock: seconds on the same scale as `Date.timeIntervalSinceReferenceDate`,
     ///   which is what `TimelineView` frames and `DragGesture` touches report.
-    init(store: ProgressStore, sound: any SoundPlaying, clock: @escaping @MainActor () -> Double) {
+    init(
+        store: ProgressStore,
+        sound: any SoundPlaying,
+        ads: any AdServing,
+        purchases: any PurchaseServing,
+        leaderboards: any LeaderboardServing,
+        clock: @escaping @MainActor () -> Double
+    ) {
         self.store = store
         self.sound = sound
+        self.ads = ads
+        self.purchases = purchases
+        self.leaderboards = leaderboards
         self.clock = clock
+        lastAdAt = clock()
         progress = store.load()
         var generator = SystemRandomNumberGenerator()
         demo = DemoPlayer(using: &generator)
@@ -143,11 +183,140 @@ final class GameModel {
     }
 
     convenience init() {
+        // Unit tests and debug screenshot scenes run without ads, purchases or Game Center.
+        var offline = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+        #if DEBUG
+        if UserDefaults.standard.string(forKey: "scene") != nil { offline = true }
+        #endif
         self.init(
             store: ProgressStore(defaults: .standard),
             sound: SoundEngine(),
+            ads: offline ? NoAds() as any AdServing : GoogleAds(),
+            purchases: offline ? NoPurchases() as any PurchaseServing : AppStorePurchases(),
+            leaderboards: offline ? NoLeaderboards() as any LeaderboardServing : GameCenter(),
             clock: { Date().timeIntervalSinceReferenceDate }
         )
+    }
+
+    // MARK: - Store, ads, Game Center
+
+    /// Once, when the menu first appears: Game Center sign-in, purchases, then ad consent.
+    /// Players who own "Reklamsız" never see the consent form or the tracking prompt.
+    func startServices() async {
+        guard !servicesStarted else { return }
+        servicesStarted = true
+        leaderboards.authenticate()
+        await purchases.start { [weak self] owned in self?.adsRemoved = owned }
+        adsRemoved = purchases.adsRemoved
+        removeAdsPrice = purchases.removeAdsPrice
+        guard !adsRemoved else { return }
+        await ads.start()
+        privacyOptionsRequired = ads.privacyOptionsRequired
+    }
+
+    func buyRemoveAds() async {
+        guard purchaseState != .busy, !adsRemoved else { return }
+        playSound(.click)
+        purchaseState = .busy
+        let outcome = await purchases.buyRemoveAds()
+        adsRemoved = purchases.adsRemoved
+        removeAdsPrice = purchases.removeAdsPrice ?? removeAdsPrice
+        purchaseState = switch outcome {
+        case .purchased: .purchased
+        case .cancelled: .idle
+        case .pending: .pending
+        case .failed: .failed
+        }
+    }
+
+    func restorePurchases() async {
+        guard purchaseState != .busy else { return }
+        playSound(.click)
+        purchaseState = .busy
+        let owned = await purchases.restore()
+        adsRemoved = owned
+        purchaseState = owned ? .restored : .nothingToRestore
+    }
+
+    func showPrivacyOptions() async {
+        playSound(.click)
+        await ads.presentPrivacyOptions()
+        privacyOptionsRequired = ads.privacyOptionsRequired
+    }
+
+    func showLeaderboards() {
+        playSound(.click)
+        leaderboards.showLeaderboards()
+    }
+
+    /// The game-over card may offer to continue this run.
+    var canRevive: Bool {
+        AdPolicy.canRevive(revivesUsed: revivesUsed, isDaily: runMode != .campaign)
+    }
+
+    var reviveNeedsAd: Bool {
+        AdPolicy.reviveNeedsAd(adsRemoved: adsRemoved)
+    }
+
+    /// DEVAM ET on the game-over card: after a rewarded ad (or free with "Reklamsız") the same
+    /// level goes on with the score kept and one life. The next tap starts play.
+    func revive() async {
+        guard case .over = overlay, canRevive, !showingAd else { return }
+        playSound(.click)
+        if reviveNeedsAd {
+            showingAd = true
+            let earned = await ads.showRewarded()
+            showingAd = false
+            guard earned else {
+                reviveUnavailable = true
+                return
+            }
+        }
+        guard case .over = overlay, session.phase == .over else { return }
+        revivesUsed += 1
+        reviveUnavailable = false
+        session.revive()
+        overlay = nil
+        pendingOverlay = nil
+        texts.removeAll()
+        effects.clear()
+        lastMissAt = -.infinity
+        texts.append(FloatingText(text: String(localized: "DEVAM!"), style: .unlocked, angle: nil, born: clock()))
+        playSound(.lockClose)
+        refreshHUD()
+    }
+
+    /// ANA MENÜ on any overlay; from a game-over card it may first show an interstitial.
+    func leaveToMenu() {
+        playSound(.click)
+        if case .over = overlay {
+            leaveGameOver { [weak self] in self?.goToMenu() }
+        } else {
+            goToMenu()
+        }
+    }
+
+    /// Leaving a game-over card is the only moment an interstitial may appear (`AdPolicy`).
+    private func leaveGameOver(then next: @escaping @MainActor () -> Void) {
+        let due = AdPolicy.shouldShowInterstitial(
+            gameOversSinceLastAd: gameOversSinceAd,
+            secondsSinceLastAd: clock() - lastAdAt,
+            bestLevel: progress.bestLevel,
+            adsRemoved: adsRemoved
+        )
+        guard due, !showingAd else {
+            next()
+            return
+        }
+        gameOversSinceAd = 0
+        showingAd = true
+        Task { [weak self] in
+            guard let self else { return }
+            await ads.showInterstitial()
+            showingAd = false
+            lastAdAt = clock()
+            next()
+        }
     }
 
     func setReduceMotion(_ enabled: Bool) {
@@ -160,6 +329,7 @@ final class GameModel {
         guard screen == .splash else { return }
         if progress.soundOn { sound.prepare() }
         goToMenu()
+        Task { await startServices() }
     }
 
     func goToMenu() {
@@ -217,7 +387,11 @@ final class GameModel {
         case let .daily(day):
             session.start(level: DailyLock.level(forDay: day), mode: .new, layout: DailyLock.layout(forDay: day))
         }
-        if mode == .new { newRecordThisRun = false }
+        if mode == .new {
+            newRecordThisRun = false
+            revivesUsed = 0
+        }
+        reviveUnavailable = false
         overlay = nil
         pendingOverlay = nil
         texts.removeAll()
@@ -272,7 +446,10 @@ final class GameModel {
             start(level: summary.clearedLevel + 1, mode: .next)
         case .over:
             playSound(.click)
-            start(level: session.level, mode: .new)
+            leaveGameOver { [weak self] in
+                guard let self else { return }
+                start(level: session.level, mode: .new)
+            }
         case nil:
             break
         }
@@ -576,6 +753,8 @@ final class GameModel {
                 case .campaign:
                     progress.levelCleared(level)
                     if progress.record(score: session.score, maxCombo: session.maxCombo) { newRecordThisRun = true }
+                    leaderboards.submit(progress.highScore, to: .highScore)
+                    leaderboards.submit(progress.bestLevel, to: .bestLevel)
                     let next = LevelConfig(level: level + 1)
                     if next.chapter != LevelConfig(level: level).chapter {
                         summary.newTheme = VaultTheme.forChapter(next.chapter).name
@@ -584,6 +763,7 @@ final class GameModel {
                 case let .daily(day):
                     progress.recordDaily(day: day, score: session.score, stars: stars)
                     progress.record(score: 0, maxCombo: session.maxCombo)
+                    leaderboards.submit(session.score, to: .daily)
                     summary.isDaily = true
                     summary.dailyStreak = progress.dailyStreak(on: day)
                 }
@@ -608,9 +788,12 @@ final class GameModel {
 
             case .gameOver:
                 var isDaily = false
+                gameOversSinceAd += 1
+                reviveUnavailable = false
                 switch runMode {
                 case .campaign:
                     if progress.record(score: session.score, maxCombo: session.maxCombo) { newRecordThisRun = true }
+                    leaderboards.submit(progress.highScore, to: .highScore)
                 case let .daily(day):
                     progress.recordDaily(day: day, score: session.score, stars: 0)
                     progress.record(score: 0, maxCombo: session.maxCombo)

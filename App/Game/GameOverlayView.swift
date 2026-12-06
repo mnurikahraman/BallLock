@@ -135,13 +135,21 @@ struct GameOverlayView: View {
                     (summary.isDaily ? "Kilit leveli" : "Ulaşılan level", "\(summary.level)"),
                     ("En iyi kombo", "x\(summary.bestCombo)"),
                 ])
-                Button("TEKRAR DENE") { model.continueFromOverlay() }
-                    .buttonStyle(PrimaryButtonStyle())
-                Button("ANA MENÜ") {
-                    model.buttonClick()
-                    model.goToMenu()
+                if model.canRevive {
+                    ReviveButton(model: model)
                 }
-                .buttonStyle(SecondaryButtonStyle())
+                Group {
+                    if model.canRevive {
+                        Button("TEKRAR DENE") { model.continueFromOverlay() }
+                            .buttonStyle(SecondaryButtonStyle())
+                    } else {
+                        Button("TEKRAR DENE") { model.continueFromOverlay() }
+                            .buttonStyle(PrimaryButtonStyle())
+                    }
+                    Button("ANA MENÜ") { model.leaveToMenu() }
+                        .buttonStyle(SecondaryButtonStyle())
+                }
+                .disabled(model.showingAd)
             }
         }
     }
@@ -171,6 +179,7 @@ struct SheetView: View {
                             .foregroundStyle(Palette.mute)
                     }
                 }
+                StoreSection(model: model)
                 Button {
                     model.resetProgress()
                 } label: {
@@ -200,6 +209,12 @@ struct SheetView: View {
                     ("Günlük seri", "\(model.progress.dailyStreak(on: model.today())) gün"),
                     ("En uzun seri", "\(model.progress.bestDailyStreak) gün"),
                 ])
+                Button {
+                    model.showLeaderboards()
+                } label: {
+                    Label("LİDER TABLOSU", systemImage: "list.number")
+                }
+                .buttonStyle(SecondaryButtonStyle())
                 Button("DEVAM ET · LEVEL \(model.progress.level)") { model.play() }
                     .buttonStyle(PrimaryButtonStyle())
                 if model.progress.level > 1 {
@@ -209,6 +224,105 @@ struct SheetView: View {
                 Button("KAPAT") { model.closeSheet() }
                     .buttonStyle(SecondaryButtonStyle())
             }
+        }
+    }
+}
+
+/// DEVAM ET on the game-over card: one more life on the same level, after a rewarded ad
+/// (or free with "Reklamsız"). Watching is the player's choice (App Review 3.1.1 / AdMob policy).
+private struct ReviveButton: View {
+    let model: GameModel
+
+    var body: some View {
+        VStack(spacing: Spacing.xs) {
+            Button {
+                Task { await model.revive() }
+            } label: {
+                HStack(spacing: Spacing.s) {
+                    Image(systemName: model.reviveNeedsAd ? "play.rectangle.fill" : "heart.fill")
+                    VStack(spacing: 0) {
+                        Text("DEVAM ET")
+                        Group {
+                            if model.reviveNeedsAd {
+                                Text("Kısa bir reklam izle · +1 can")
+                            } else {
+                                Text("Reklamsız · +1 can")
+                            }
+                        }
+                        .font(.display(.caption, weight: .semibold))
+                        .opacity(0.8)
+                    }
+                }
+            }
+            .buttonStyle(PrimaryButtonStyle())
+            .disabled(model.showingAd)
+            if model.reviveUnavailable {
+                Text("Reklam şu an hazır değil. Biraz sonra yeniden dene.")
+                    .font(.display(.footnote, weight: .medium))
+                    .foregroundStyle(Palette.mute)
+                    .multilineTextAlignment(.center)
+            }
+        }
+    }
+}
+
+/// "Reklamsız" purchase, restore, and the consent tool's privacy options (settings card).
+/// Price and restore are always visible (App Review 3.1.1).
+private struct StoreSection: View {
+    let model: GameModel
+
+    var body: some View {
+        VStack(spacing: Spacing.s) {
+            if model.adsRemoved {
+                Label("Reklamsız sürüm etkin", systemImage: "checkmark.seal.fill")
+                    .font(.display(.headline))
+                    .foregroundStyle(Palette.gold)
+            } else {
+                Button {
+                    Task { await model.buyRemoveAds() }
+                } label: {
+                    if let price = model.removeAdsPrice {
+                        Text("REKLAMLARI KALDIR · \(price)")
+                    } else {
+                        Text("REKLAMLARI KALDIR")
+                    }
+                }
+                .buttonStyle(PrimaryButtonStyle())
+                .disabled(model.purchaseState == .busy)
+                Text("Tek seferlik satın alma. Ara reklamlar kalkar, oyun bitince devam hakkı reklamsız olur.")
+                    .font(.display(.caption, weight: .medium))
+                    .foregroundStyle(Palette.mute)
+                    .multilineTextAlignment(.center)
+            }
+            Button("SATIN ALIMLARI GERİ YÜKLE") {
+                Task { await model.restorePurchases() }
+            }
+            .buttonStyle(SecondaryButtonStyle())
+            .disabled(model.purchaseState == .busy)
+            if let message = purchaseMessage {
+                message
+                    .font(.display(.footnote, weight: .medium))
+                    .foregroundStyle(Palette.mute)
+                    .multilineTextAlignment(.center)
+            }
+            if model.privacyOptionsRequired {
+                Button("GİZLİLİK SEÇENEKLERİ") {
+                    Task { await model.showPrivacyOptions() }
+                }
+                .buttonStyle(SecondaryButtonStyle())
+            }
+        }
+    }
+
+    private var purchaseMessage: Text? {
+        switch model.purchaseState {
+        case .idle: nil
+        case .busy: Text("App Store'a bağlanılıyor…")
+        case .purchased: Text("Teşekkürler! Reklamlar kaldırıldı.")
+        case .pending: Text("Satın alma onay bekliyor.")
+        case .failed: Text("Satın alma tamamlanamadı. Daha sonra yeniden dene.")
+        case .restored: Text("Satın alımın geri yüklendi.")
+        case .nothingToRestore: Text("Geri yüklenecek satın alma bulunamadı.")
         }
     }
 }

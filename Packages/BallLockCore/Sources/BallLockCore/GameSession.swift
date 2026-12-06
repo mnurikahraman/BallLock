@@ -170,6 +170,17 @@ public struct GameSession: Sendable {
         resetDistances()
     }
 
+    /// Continues a run that just ended: the same level and balls, the score kept, `lives` lives,
+    /// combo reset. The next tap starts play again, as at a level start. Does nothing unless over.
+    public mutating func revive(lives: Int = AdPolicy.reviveLives) {
+        guard phase == .over else { return }
+        self.lives = max(1, lives)
+        combo = 0
+        slowUntil = -.infinity
+        phase = .ready
+        resetDistances()
+    }
+
     /// Call after a pause so the paused time is not simulated.
     public mutating func resume(at time: Double) {
         simTime = time

@@ -16,6 +16,9 @@ struct GameModelTests {
         let store: ProgressStore
         let sound: MutedSound
         let clock: FakeClock
+        let ads: FakeAds
+        let purchases: FakePurchases
+        let leaderboards: FakeLeaderboards
     }
 
     private func makeHarness(level: Int = 1, configure: (inout PlayerProgress) -> Void = { _ in }) -> Harness {
@@ -27,8 +30,14 @@ struct GameModelTests {
         store.save(progress)
         let clock = FakeClock()
         let sound = MutedSound()
-        let model = GameModel(store: store, sound: sound, clock: { clock.now })
-        return Harness(model: model, store: store, sound: sound, clock: clock)
+        let ads = FakeAds()
+        let purchases = FakePurchases()
+        let leaderboards = FakeLeaderboards()
+        let model = GameModel(
+            store: store, sound: sound, ads: ads, purchases: purchases, leaderboards: leaderboards,
+            clock: { clock.now }
+        )
+        return Harness(model: model, store: store, sound: sound, clock: clock, ads: ads, purchases: purchases, leaderboards: leaderboards)
     }
 
     /// Splash → menu → BAŞLA → first tap.
@@ -247,6 +256,137 @@ struct GameModelTests {
         let first = h.model.today()
         h.clock.now += 86_400
         #expect(h.model.today() == first + 1)
+    }
+
+    // MARK: - Phase 5: ads, purchase, Game Center
+
+    /// Three early taps end the run; the game-over card appears after its delay.
+    private func loseRun(_ h: Harness) {
+        for _ in 0..<3 {
+            h.clock.now += 0.01
+            h.model.touchDown(at: h.clock.now)
+        }
+        h.clock.now += 1
+        h.model.tick(to: h.clock.now)
+    }
+
+    private func isOver(_ h: Harness) -> Bool {
+        if case .over = h.model.overlay { return true }
+        return false
+    }
+
+    @Test func aRewardedAdContinuesTheRunOnceWithTheScoreKept() async {
+        let h = startedGame(level: 4)
+        loseRun(h)
+        #expect(isOver(h))
+        #expect(h.model.canRevive && h.model.reviveNeedsAd)
+        let score = h.model.session.score
+
+        await h.model.revive()
+        #expect(h.ads.rewardedShown == 1)
+        #expect(h.model.overlay == nil)
+        #expect(h.model.session.phase == .ready && h.model.session.lives == 1)
+        #expect(h.model.session.level == 4 && h.model.session.score == score)
+        #expect(h.model.hud.lives == 1)
+
+        h.model.touchDown(at: h.clock.now)
+        loseRun(h)
+        #expect(isOver(h))
+        #expect(!h.model.canRevive, "one continue per run")
+        await h.model.revive()
+        #expect(h.ads.rewardedShown == 1 && isOver(h))
+
+        h.model.continueFromOverlay()
+        #expect(h.model.canRevive, "a new run gets its continue back")
+    }
+
+    @Test func aSkippedRewardedAdDoesNotContinue() async {
+        let h = startedGame()
+        h.ads.rewardEarned = false
+        loseRun(h)
+        await h.model.revive()
+        #expect(isOver(h) && h.model.reviveUnavailable)
+        #expect(h.model.revivesUsed == 0)
+    }
+
+    @Test func theDailyLockCannotBeContinued() {
+        let h = makeHarness()
+        h.model.finishSplash()
+        h.model.playDaily()
+        h.model.touchDown(at: h.clock.now)
+        loseRun(h)
+        #expect(isOver(h) && !h.model.canRevive)
+    }
+
+    @Test func interstitialsFollowThePolicyWhenLeavingGameOver() async {
+        let h = makeHarness(level: 5) { $0.bestLevel = 5 }
+        h.model.finishSplash()
+        h.clock.now += AdPolicy.interstitialCooldown
+        for round in 1...AdPolicy.interstitialEvery {
+            h.model.play()
+            h.model.touchDown(at: h.clock.now)
+            loseRun(h)
+            #expect(isOver(h))
+            h.model.leaveToMenu()
+            if round < AdPolicy.interstitialEvery {
+                #expect(h.model.screen == .menu && !h.model.showingAd)
+            }
+        }
+        #expect(h.model.showingAd)
+        for _ in 0..<20 where h.model.showingAd { await Task.yield() }
+        #expect(h.ads.interstitialsShown == 1)
+        #expect(h.model.screen == .menu && !h.model.showingAd)
+    }
+
+    @Test func buyingRemoveAdsMakesTheContinueFreeAndStopsInterstitials() async {
+        let h = makeHarness(level: 5) { $0.bestLevel = 5 }
+        h.model.finishSplash()
+        await h.model.startServices()
+        #expect(h.ads.started == 1 && h.leaderboards.authenticated == 1)
+        #expect(h.model.removeAdsPrice == "₺79,99")
+
+        await h.model.buyRemoveAds()
+        #expect(h.model.adsRemoved && h.model.purchaseState == .purchased)
+
+        h.model.play()
+        h.model.touchDown(at: h.clock.now)
+        loseRun(h)
+        #expect(!h.model.reviveNeedsAd)
+        await h.model.revive()
+        #expect(h.ads.rewardedShown == 0 && h.model.overlay == nil)
+
+        h.clock.now += 10_000
+        h.model.touchDown(at: h.clock.now)
+        loseRun(h)
+        h.model.leaveToMenu()
+        #expect(!h.model.showingAd && h.ads.interstitialsShown == 0)
+    }
+
+    @Test func ownersSkipAdConsentAndLaterTransactionsAreFollowed() async {
+        let h = makeHarness()
+        h.purchases.adsRemoved = true
+        h.model.finishSplash()
+        await h.model.startServices()
+        #expect(h.model.adsRemoved && h.ads.started == 0)
+        h.purchases.deliver(owned: false)
+        #expect(!h.model.adsRemoved)
+    }
+
+    @Test func restoreReportsWhetherAnythingWasFound() async {
+        let h = makeHarness()
+        await h.model.restorePurchases()
+        #expect(h.model.purchaseState == .nothingToRestore && !h.model.adsRemoved)
+        h.purchases.adsRemoved = true
+        await h.model.restorePurchases()
+        #expect(h.model.purchaseState == .restored && h.model.adsRemoved)
+    }
+
+    @Test func scoresGoToTheRightLeaderboards() {
+        let h = startedGame(level: 2)
+        _ = clearCurrentLevel(h)
+        #expect(h.leaderboards.submitted.contains { $0.1 == .highScore && $0.0 == h.model.progress.highScore })
+        #expect(h.leaderboards.submitted.contains { $0.1 == .bestLevel && $0.0 == h.model.progress.bestLevel })
+        #expect(!h.leaderboards.submitted.contains { $0.1 == .daily })
     }
 
     // MARK: - Settings
