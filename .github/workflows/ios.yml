@@ -133,7 +133,11 @@ jobs:
       - name: Boot an iPhone simulator
         id: sim
         run: |
-          UDID=$(xcrun simctl list devices available -j             | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | test("^iPhone 1[6-9] Pro$"))][-1].udid')
+          UDID=$(xcrun simctl list devices available -j             | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | test("^iPhone 1[6-9] Pro Max$"))][-1].udid')
+          # App Store wants 6.9-inch shots (Pro Max); fall back to Pro, then any iPhone.
+          if [ -z "$UDID" ] || [ "$UDID" = "null" ]; then
+            UDID=$(xcrun simctl list devices available -j               | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | test("^iPhone 1[6-9] Pro$"))][-1].udid')
+          fi
           if [ -z "$UDID" ] || [ "$UDID" = "null" ]; then
             UDID=$(xcrun simctl list devices available -j               | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone"))][-1].udid')
           fi
@@ -172,6 +176,7 @@ jobs:
           shot 12-cleared 2 -scene cleared
           shot 13-gameover 2 -scene over
           shot 14-records 2 -scene records
+          shot 15-settings 2 -scene settings
           # A burst through level 1 autoplay to catch the padlock opening.
           xcrun simctl terminate "$UDID" com.balllock.app 2>/dev/null || true
           xcrun simctl launch "$UDID" com.balllock.app -scene unlock > /dev/null

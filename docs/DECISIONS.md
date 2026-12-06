@@ -58,11 +58,23 @@ Aşama 4 gönderiminde Actions işleri başlamadı. Gerekçe: "recent account pa
 ## 2026-12-06 — Depo herkese açık
 Kullanıcının isteğiyle `mnurikahraman/BallLock` herkese açık yapıldı. Böylece Actions ücretsiz çalışıyor. Commit geçmişi, yazar e-postası da dahil, artık herkes tarafından görülebilir. Depoda gizli anahtar ya da sertifika yok, olmamalı da (`.gitignore`).
 
+## Aşama 5 kararları (2026-12-06)
+
+- **Gelir modeli: reklam + "Reklamsız".** Kullanıcı seçti. Google Mobile Ads (AdMob) SPM paketi eklendi; projedeki ilk üçüncü taraf bağımlılık. Google'ın onay aracı (UMP) paketle birlikte gelir. Kullanıcı reklamı açıkça istedi (CLAUDE.md "üçüncü taraf SDK eklemeden önce sor" kuralı karşılandı).
+- **Reklam yerleşimi:** banner yok; geçiş reklamı yalnızca oyun bitti kartından çıkarken (her 3 oyun bitişinde bir, 150 sn arayla, level 4'ten sonra); ödüllü reklam yalnızca isteğe bağlı "DEVAM ET" için (kampanya koşusunda bir kez, +1 can, skor korunur). Günlük kilitte devam yok. Kurallar `AdPolicy` içinde, testli.
+- **"Reklamsız" (com.balllock.app.removeads, Non-Consumable):** geçiş reklamlarını kaldırır ve devam hakkını reklamsız yapar. Sahipleri için reklam SDK'sı hiç başlatılmaz (onay formu ve ATT sorusu da çıkmaz).
+- **Sıra:** UMP onayı → ATT izni → SDK başlatma → reklam yükleme. Onay alınamazsa reklam istenmez.
+- **Test ve ekran görüntüsü modları** reklamsız, satın almasız ve Game Center'sız çalışır (`NoAds`, `NoPurchases`, `NoLeaderboards`).
+- **Game Center:** üç liderlik tablosu (rekor, en uzak level, günlük yinelenen). Giriş isteğe bağlı.
+- **İkon** kodla çizilir (`tools/make_icon.py`, Pillow).
+- **Şu an Google'ın test reklam kimlikleri** kullanılıyor; gerçek kimlikler AdMob hesabı açılınca girilecek.
+
 ## Açık sorular (kullanıcı karar verecek)
 
 1. ~~En düşük iOS sürümü~~ → iOS 17 (karar verildi).
-2. **Gelir modeli:** reklam (prototipte yer tutucu var; üçüncü taraf SDK ve ATT izni gerekir), tek seferlik "reklamsız" satın alımı, ya da tamamen ücretsiz?
-3. **Oyun adı:** "BALL LOCK" kalacak mı? App Store'da ad çakışması kontrol edilmeli.
+2. ~~Gelir modeli~~ → reklam + "Reklamsız" satın alma (2026-12-06).
+3. ~~Oyun adı~~ → "BALL LOCK" kalıyor; çakışma App Store Connect'te kontrol edilecek (2026-12-06).
+7. **Apple Developer hesabı ve AdMob hesabı:** henüz yok. Açılınca `docs/APP-STORE.md` → "Yayın engelleri".
 4. ~~Özgünlük özellikleri~~ → hepsi (Aşama 4).
 6. ~~Actions ödemesi~~ → depo herkese açık yapıldı.
 5. ~~Derleme~~ → GitHub Actions; depo herkese açık (2026-12-06).
