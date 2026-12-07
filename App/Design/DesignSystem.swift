@@ -99,3 +99,40 @@ extension Font {
         }
     }
 }
+
+struct PrimaryButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.display(.title3))
+            .foregroundStyle(Palette.goldInk)
+            .frame(maxWidth: .infinity, minHeight: 52)
+            .background(Capsule().fill(Palette.goldButton))
+            .overlay(Capsule().stroke(Color(hex: 0xFFEAA6), lineWidth: 2))
+            .shadow(color: Palette.gold.opacity(0.5), radius: 10)
+            .scaleEffect(configuration.isPressed ? 0.97 : 1)
+    }
+}
+
+struct DangerButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.display(.headline))
+            .foregroundStyle(Color(hex: 0xFF8A8A))
+            .frame(maxWidth: .infinity, minHeight: 48)
+            .overlay(Capsule().stroke(Color(hex: 0xFF5A5A), lineWidth: 2))
+            .contentShape(Capsule())
+            .scaleEffect(configuration.isPressed ? 0.97 : 1)
+    }
+}
+
+struct SecondaryButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.display(.headline))
+            .foregroundStyle(Palette.ink)
+            .frame(maxWidth: .infinity, minHeight: 48)
+            .overlay(Capsule().stroke(Color(hex: 0x4D6299), lineWidth: 2))
+            .contentShape(Capsule())
+            .scaleEffect(configuration.isPressed ? 0.97 : 1)
+    }
+}
