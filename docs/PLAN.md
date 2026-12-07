@@ -63,6 +63,15 @@ Bu tablo `BallLockCore` testlerinde sabitlenir.
 | **0. Kurulum** | Klasör, CLAUDE.md, plan, prototip referansı | — | ✅ |
 | **1. Çekirdek** | `BallLockCore`: açı matematiği, LevelConfig, LevelGenerator, GameSession (durum makinesi, isabet/ıska, kombo, puan, can, bonus, yıldız), DemoPlayer, PlayerProgress; 36 test | Windows `swift test` | ✅ 2026-12-05 |
 | **2. iOS iskeleti** | `project.yml`, App, GameModel, Canvas ile kadran/top/ibre çizimi, dokunma, HUD, duraklat / bölüm bitti / oyun bitti pencereleri, kayıt, temel titreşim; GitHub Actions | macOS derlemesi | ✅ 2026-12-05 (Actions'ta derlendi; 5 uygulama + 36 çekirdek testi geçti; cihazda/simülatörde elle oynanmadı) |
-| **3. Cila** | Parçacık efektleri, sarsıntı, sesler (AVAudioEngine), titreşim, HUD, menü, pencereler, kayıt, açılış ekranı, Oswald fontu gömülü | Simülatör / cihaz | 🟡 Oswald fontu dışında bitti; Actions'ta derlendi (13 uygulama + 43 çekirdek testi geçti); elle oynanmadı |
+| **3. Cila** | Parçacık efektleri, sarsıntı, sesler (AVAudioEngine), titreşim, HUD, menü, pencereler, kayıt, açılış ekranı, Oswald fontu gömülü | Simülatör / cihaz | 🟡 Bitti (Oswald 2026-12-07 gömüldü); Actions'ta derlendi (13 uygulama + 43 çekirdek testi geçti); elle oynanmadı |
 | **4. Özgünlük** | Kilit görünümü + açılma animasyonu, özel toplar, boss kilitleri, kasa temaları, günlük kilit + seri, kombo ateşi | Simülatör / cihaz | 🟡 Actions'ta derlendi: 16 uygulama ve 63 çekirdek testi geçti, ekran görüntüleri ve video çekildi (2026-12-06). Elle oynanmadı |
 | **5. Mağaza** | Reklam (AdMob + onay + ATT) ve "Reklamsız" satın alma, oyun bitince devam hakkı, Game Center liderlik tabloları, uygulama ikonu, gizlilik manifesti ve etiketi, mağaza metinleri, gizlilik politikası taslağı; TestFlight | TestFlight | 🟡 Kod ve belgeler yazıldı (2026-12-06). TestFlight, gerçek AdMob kimlikleri ve App Store Connect kurulumu Apple Developer hesabını bekliyor: `docs/APP-STORE.md` |
+
+## Web sürümü (test için)
+
+`web/index.html`: oyunun tek dosyalık tarayıcı sürümü (2026-12-07). Amaç, Mac ya da hesap gerektirmeden oyunun hissini denemek. Kurallar `BallLockCore`'dan elle aktarıldı (LevelConfig, bölüm üretimi, özel toplar, boss desenleri, çember dönüşü, isabet/ıska/geçiş, puan, kombo, yıldız). Kilit görünümü, açılma animasyonu, kasa temaları, günlük kilit, seri, rekorlar ve devam hakkı da var.
+
+Farklar: reklam ve satın alma yok (devam hakkı ücretsiz), Game Center yok, ilerleme yalnızca o tarayıcıda saklanır. Günlük kilidin dizilişi iOS sürümüyle aynı değil (rastgele sayı üreteci farklı). Sesler basit WebAudio tonlarıdır.
+
+Test: adresin sonuna `#auto` (ya da `#auto-15`, `#auto-daily`) eklenirse oyun kendi kendine oynar. Kuralların asıl kaynağı Swift çekirdeğidir; web sürümü testli değildir.
+

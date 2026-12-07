@@ -69,6 +69,11 @@ Kullanıcının isteğiyle `mnurikahraman/BallLock` herkese açık yapıldı. B�
 - **İkon** kodla çizilir (`tools/make_icon.py`, Pillow).
 - **Şu an Google'ın test reklam kimlikleri** kullanılıyor; gerçek kimlikler AdMob hesabı açılınca girilecek.
 
+## 2026-12-07
+
+- **Oswald gömüldü.** Kullanıcı "mağaza dışındakileri yap" dedi; Oswald Medium, SemiBold ve Bold (SIL OFL 1.1, `googlefonts/OswaldFont`) `App/Resources/Fonts/` altına kondu, lisans `OFL.txt` yanında. `Font.display` artık Oswald kullanır ve Dynamic Type ile ölçeklenir.
+- **Oynanabilir link için web sürümü.** Appetize kullanıcının hesabını gerektirdiği için oyunun tarayıcı sürümü yazıldı (`web/index.html`) ve claude.ai artifact'i olarak yayımlandı (yalnızca sahibine açık; paylaşmak kullanıcıya kalmış). iOS uygulamasının yerini tutmaz; farklar `docs/PLAN.md` → "Web sürümü".
+
 ## Açık sorular (kullanıcı karar verecek)
 
 1. ~~En düşük iOS sürümü~~ → iOS 17 (karar verildi).

@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>BALL LOCK</title>
+<meta name="claude:search" content="BALL LOCK is a one-tap arcade timing game played in the browser. A needle sweeps around a metal padlock dial; tap when it is over a ball to pop it, and pop every ball to spring the lock open. Neon night-blue vault look with special gold, ice, double and bomb balls, boss locks with a turning ring, chapter themes and a daily lock.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: arcade cabinet at night, punchy and bright, Turkish labels.
+   IDEA: a vault padlock whose dial you crack ball by ball.
+   PICTURE: the dial itself, drawn on canvas, filling the middle of the screen.
+   COLOUR and TYPE: per-chapter vault theme (neon left/right, metal, needle); Oswald condensed.
+   LAYOUT: phone column: HUD panels, dial, controls; cards float over the dial. */
+:root{color-scheme:dark;--bgTop:#0C1838;--bgMid:#060B1C;--bg:#03050C;--nl:#FF3A24;--nr:#1F8DFF;
+  --ink:#EEF3FF;--mute:#9FB4DD;--gold:#FFD23F;--miss:#FF4A4A;--cyan:#38E1FF;--panel:#060A18e0;--edge:#34446E}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden}
+body{background:radial-gradient(120% 80% at 50% 45%,var(--bgTop),var(--bgMid) 55%,var(--bg));color:var(--ink);
+  font:500 16px/1.3 Oswald,"Arial Narrow",system-ui,sans-serif;transition:background .8s;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;
+  background:linear-gradient(135deg,color-mix(in srgb,var(--nl) 38%,transparent),transparent 32%),
+  linear-gradient(225deg,color-mix(in srgb,var(--nr) 42%,transparent),transparent 32%),
+  linear-gradient(45deg,color-mix(in srgb,var(--nl) 26%,transparent),transparent 28%),
+  linear-gradient(315deg,color-mix(in srgb,var(--nr) 30%,transparent),transparent 28%)}
+#app{position:relative;height:100%;max-width:480px;margin:0 auto;display:flex;flex-direction:column;gap:8px;
+  padding:max(10px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom))}
+.hud{display:grid;grid-template-columns:1fr .8fr 1fr;gap:8px;align-items:end}
+.pn{background:var(--panel);border:2px solid var(--edge);border-radius:12px;text-align:center;padding:4px 6px;box-shadow:0 0 12px #3c82ff33}
+.pn small{display:block;font-size:13px;color:#A9C8FF;letter-spacing:.02em}
+.pn b{display:block;font-size:26px;font-weight:700;line-height:1.1}
+.pn.lv b{font-size:32px;color:var(--gold);text-shadow:0 0 10px #ffd23f88}
+.pn.rk b{color:var(--gold)}
+.row{display:flex;justify-content:space-between;align-items:center;min-height:44px}
+.hearts{display:flex;gap:6px;font-size:24px}
+.hearts span{color:var(--miss);text-shadow:0 0 8px #ff4a4a99;transition:color .2s}
+.hearts span.off{color:#252C48;text-shadow:none}
+.ib{width:48px;height:48px;border-radius:50%;border:2px solid #6582C4;color:#fff;font:700 20px Oswald,sans-serif;
+  background:radial-gradient(circle at 35% 30%,#2B3D70,#0A1230);box-shadow:0 0 10px #3c82ff88;cursor:pointer;display:grid;place-items:center}
+.ib:focus-visible,button:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
+#stage{position:relative;flex:1;min-height:240px}
+#dial{position:absolute;inset:0;width:100%;height:100%;cursor:pointer;touch-action:none}
+.bar{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.bar b{font-size:28px}
+#menu{display:flex;flex-direction:column;gap:10px}
+.daily{display:flex;align-items:center;gap:12px;min-height:56px;padding:6px 18px;border-radius:999px;border:2px solid #38e1ffb0;
+  background:var(--panel);color:var(--ink);font:inherit;cursor:pointer;box-shadow:0 0 10px #38e1ff55;text-align:left}
+.daily .t{font-size:19px;font-weight:700}.daily .s{font-size:13px;color:var(--mute)}.daily .s.new{color:var(--gold)}
+.daily .fl{margin-left:auto;color:#FF8A1A;font-size:19px;font-weight:700}
+.mrow{display:flex;align-items:center;gap:12px}
+.start{flex:1;min-height:66px;border-radius:999px;border:3px solid #FFEAA6;color:#2A1600;cursor:pointer;
+  background:linear-gradient(#FFE56E,#FFB400 55%,#F08A00);font:700 34px/1 Oswald,sans-serif;box-shadow:0 0 18px #ffaa00aa;animation:pulse 1.8s ease-in-out infinite}
+.start small{display:block;font-size:13px;font-weight:600;opacity:.75}
+@keyframes pulse{50%{box-shadow:0 0 28px #ffaa00dd}}
+.tip{font-size:14px;color:var(--mute);text-align:center}
+.tip b{color:var(--gold)}
+.ov{position:absolute;inset:0;background:#000000a0;display:grid;place-items:center;padding:20px;z-index:5}
+.card{width:100%;max-width:360px;max-height:100%;overflow:auto;border-radius:18px;padding:22px;text-align:center;display:flex;flex-direction:column;gap:12px;
+  background:linear-gradient(#101C40,#070C20);border:2px solid #7A5CFF;box-shadow:0 0 24px #5078ff66}
+.card h2{margin:0;font-size:36px;line-height:1.05;font-weight:700}
+.card p{margin:0;color:var(--mute);font-size:17px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.grid div{border:1px solid #24345E;border-radius:10px;padding:6px;background:#ffffff0a}
+.grid small{display:block;color:var(--mute);font-size:14px}.grid b{font-size:24px}
+.stars{font-size:40px;letter-spacing:6px;color:#252C48}.stars .on{color:var(--gold);text-shadow:0 0 8px #ffd23fcc}
+.btn{min-height:50px;border-radius:999px;font:700 19px Oswald,sans-serif;cursor:pointer;border:2px solid #4A5C94;background:#0A1230;color:var(--ink)}
+.btn.pri{border:3px solid #FFEAA6;color:#2A1600;background:linear-gradient(#FFE56E,#FFB400 55%,#F08A00);box-shadow:0 0 14px #ffaa0088}
+.btn small{display:block;font-size:12px;font-weight:600;opacity:.8}
+.badge{align-self:center;padding:3px 14px;border-radius:999px;font-weight:700;border:1.5px solid currentColor}
+.note{font-size:12px;color:#6F84B0;text-align:center}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){.start{animation:none}}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="hud">
+    <div class="pn"><small>TOP</small><b id="hBalls">4</b></div>
+    <div class="pn lv"><small id="hLvT">LEVEL</small><b id="hLv">1</b></div>
+    <div class="pn rk"><small id="hRkT">REKOR</small><b id="hRk">0</b></div>
+  </div>
+  <div class="row">
+    <div class="hearts" id="hearts" aria-label="Canlar"><span>♥</span><span>♥</span><span>♥</span></div>
+    <button class="ib" id="pauseBtn" aria-label="Duraklat" hidden>❚❚</button>
+    <button class="ib" id="soundBtn" aria-label="Ses">♪</button>
+  </div>
+  <div id="stage"><canvas id="dial" aria-label="Kilit kadranı: ibre topun üzerindeyken dokun"></canvas></div>
+  <div id="menu">
+    <p class="tip">İbre topa geldiğinde <b>dokun!</b> Top patlar, ibre <b>yön değiştirir.</b> Hepsini patlat, <b>kilit açılsın.</b></p>
+    <button class="daily" id="dailyBtn"><span style="font-size:24px;color:var(--cyan)">◷</span>
+      <span><span class="t">GÜNLÜK KİLİT</span><br><span class="s" id="dailyS">Yeni kilit hazır!</span></span><span class="fl" id="dailyF"></span></button>
+    <div class="mrow">
+      <button class="ib" id="recBtn" aria-label="Rekorlar">🏆</button>
+      <button class="start" id="startBtn">▶ BAŞLA<small id="startLv"></small></button>
+    </div>
+  </div>
+  <div class="bar" id="bar" hidden>
+    <div class="pn"><small>SKOR</small><b id="bScore">0</b></div>
+    <div class="pn"><small>KOMBO</small><b id="bCombo">x0</b></div>
+  </div>
+  <div class="ov" id="ov" hidden><div class="card" id="card"></div></div>
+</div>
+<script>
+{
+const TAU = Math.PI * 2;
+const wrap = a => { let x = (a + Math.PI) % TAU; if (x < 0) x += TAU; return x - Math.PI; };
+const $ = id => document.getElementById(id);
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// ---------- Rules (ported from BallLockCore) ----------
+const KINDS = { normal: { intro: 1, hits: 1 }, gold: { intro: 3, hits: 1 }, ice: { intro: 4, hits: 1 }, double: { intro: 7, hits: 2 }, bomb: { intro: 8, hits: 1 } };
+const NAMES = { gold: ['ALTIN TOP', 'Çift puan kazandırır'], ice: ['BUZ TOP', 'İbreyi bir süre yavaşlatır'], double: ['ÇİFT TOP', 'İki kez vurman gerekir'], bomb: ['BOMBA', 'Sakın dokunma, geçmesine izin ver!'] };
+const PATTERNS = ['ÇARK', 'ALTIN TAÇ', 'İKİZLER', 'MAYIN TARLASI'];
+const THEMES = [
+  ['GECE MAVİSİ', '#0C1838', '#060B1C', '#03050C', '#FF3A24', '#1F8DFF', ['#0E1C44', '#060C22', '#02040C'], ['#E4EBF6', '#6C778C', '#C6CFDD', '#4A5366', '#B3BDCD'], '#38E1FF'],
+  ['ZÜMRÜT', '#0A2A24', '#05140F', '#020806', '#19F08A', '#12C9D8', ['#0D3A30', '#06201A', '#020A08'], ['#E6F4EE', '#5F7D72', '#C2DDD2', '#3E5A50', '#A9C9BC'], '#7CFFC4'],
+  ['AMETİST', '#22103E', '#10081F', '#06030C', '#FF4FD8', '#9B5CFF', ['#2A1650', '#140A2C', '#07030F'], ['#F0E8FA', '#76668E', '#D4C8E6', '#4E4266', '#BEB0D4'], '#E59BFF'],
+  ['KOR', '#2E1006', '#160804', '#080302', '#FF2E4A', '#FF8A1A', ['#3A1A0C', '#1E0C06', '#0A0402'], ['#F6EBE4', '#8A6E60', '#DCC6BA', '#5E463A', '#C8AE9F'], '#FFB85C'],
+  ['ALTIN KASA', '#2A2008', '#141004', '#070502', '#FFC83A', '#FFF1B0', ['#3A2E0E', '#1E1606', '#0A0702'], ['#FFF3C4', '#A8862E', '#F2D77A', '#7A5E18', '#E6C35C'], '#FFF1B0'],
+].map(t => ({ name: t[0], top: t[1], mid: t[2], bg: t[3], nl: t[4], nr: t[5], face: t[6], metal: t[7], needle: t[8] }));
+
+function config(level) {
+  const l = Math.max(1, level), ball = 0.078;
+  const speed = Math.min(1.4 + 0.1 * (l - 1), 3.0);
+  const ramp = l >= 4 ? Math.min(0.01 + 0.004 * (l - 4), 0.035) : 0;
+  const maxSpeed = Math.min(speed * 1.2, 3.4);
+  const half = Math.max(0.06, 0.1 - 0.0025 * (l - 1));
+  const win = Math.max(ball * 1.05, Math.min(speed * half, ball * 2.1));
+  const perfect = Math.max(win * 0.32, 0.022);
+  const minGap = Math.max(2 * win + 0.16, maxSpeed * 0.22);
+  let count = l <= 3 ? l + 3 : Math.min(9, 6 + Math.floor((l - 3) / 2));
+  count = Math.max(3, Math.min(count, Math.floor(TAU * 0.86 / minGap)));
+  return { level: l, speed, ramp, maxSpeed, win, perfect, minGap, count, chapter: Math.floor((l - 1) / 10) };
+}
+const isBoss = l => l >= 5 && l % 5 === 0;
+const introduced = l => Object.keys(KINDS).find(k => k !== 'normal' && KINDS[k].intro === l);
+
+function mulberry(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+function layout(cfg, rnd) {
+  const n = cfg.count, L = cfg.level;
+  let angles = [], kinds = [], spin = 0, boss = isBoss(L);
+  if (boss) {
+    const k = Math.max(0, Math.floor(L / 5) - 1), pat = k % 4, base = rnd() * TAU;
+    const mag = Math.min(0.25 + 0.03 * k, cfg.speed * 0.3);
+    spin = k % 2 === 0 ? mag : -mag;
+    if (pat === 2) {
+      const pairs = Math.ceil(n / 2);
+      for (let i = 0; i < n; i++) { angles.push(wrap(base + Math.floor(i / 2) * TAU / pairs + (i % 2 ? cfg.minGap : 0))); kinds.push(i % 2 ? 'double' : 'normal'); }
+    } else {
+      for (let i = 0; i < n; i++) {
+        angles.push(wrap(base + i * TAU / n)); const odd = i % 2 === 1;
+        kinds.push(pat === 1 ? (odd ? 'normal' : 'gold') : pat === 3 ? (odd && i !== n - 1 ? 'bomb' : 'normal') : 'normal');
+      }
+    }
+  } else {
+    if (L === 1) angles = [0, 0.5, 1, 1.5].map(x => wrap(x * Math.PI));
+    else {
+      const slack = Math.max(0, TAU - n * cfg.minGap), w = Array.from({ length: n }, () => 0.25 + rnd()), sum = w.reduce((a, b) => a + b);
+      let a = rnd() * TAU;
+      for (const x of w) { angles.push(wrap(a)); a += cfg.minGap + slack * x / sum; }
+    }
+    kinds = angles.map(() => 'normal');
+    const specials = L < 3 ? 0 : Math.max(0, Math.min(Math.floor((n - 1) / 2), 1 + Math.floor((L - 3) / 4)));
+    const pool = Object.keys(KINDS).filter(k => k !== 'normal' && KINDS[k].intro <= L);
+    const slots = angles.map((_, i) => i).sort(() => rnd() - 0.5);
+    let bombs = 0;
+    slots.slice(0, specials).forEach((s, j) => {
+      let k = j === 0 && introduced(L) ? introduced(L) : pool[Math.floor(rnd() * pool.length)];
+      if (k === 'bomb' && (bombs >= 2 || n - (bombs + 1) < 3)) k = 'gold';
+      if (k === 'bomb') bombs++;
+      kinds[s] = k;
+    });
+  }
+  const dir = L >= 6 && rnd() < 0.5 ? -1 : 1;
+  return { angles, kinds, spin, boss, dir };
+}
+function needleStart(angles) {
+  const s = [...angles].sort((a, b) => a - b); let best = -1, start = 0;
+  s.forEach((a, i) => { const nx = i + 1 < s.length ? s[i + 1] : s[0] + TAU; if (nx - a > best) { best = nx - a; start = a; } });
+  return wrap(start + best / 2);
+}
+
+// ---------- Session ----------
+const S = { phase: 'ready', level: 1, cfg: config(1), balls: [], needle: 0, dir: 1, speed: 0, lives: 3, score: 0, levelStartScore: 0,
+  combo: 0, maxCombo: 0, perfects: 0, sim: 0, ring: 0, spin: 0, boss: false, slowUntil: -1, bonus: 0 };
+const cur = () => S.sim < S.slowUntil ? S.speed * 0.55 : S.speed;
+const sd = b => wrap(b.a - S.needle) * S.dir;
+const alive = () => S.balls.filter(b => b.alive && b.kind !== 'bomb').length;
+const worldA = b => wrap(b.a + S.ring);
+function startSession(level, mode, lay) {
+  S.level = Math.max(1, level); S.cfg = config(S.level);
+  if (mode === 'new') { S.score = 0; S.maxCombo = 0; } else if (mode === 'restart') S.score = S.levelStartScore;
+  S.levelStartScore = S.score; S.lives = 3; S.combo = 0; S.perfects = 0;
+  S.balls = lay.angles.map((a, i) => ({ a, kind: lay.kinds[i], alive: true, hits: KINDS[lay.kinds[i]].hits, guarded: false, last: 0 }));
+  S.needle = needleStart(lay.angles); S.dir = lay.dir; S.speed = S.cfg.speed; S.ring = 0; S.spin = lay.spin; S.boss = lay.boss;
+  S.slowUntil = -1; S.phase = 'ready'; resetD();
+}
+function resetD() { for (const b of S.balls) b.last = sd(b); }
+function move(dt) { S.needle = wrap(S.needle + (S.dir * cur() - S.spin) * dt); S.ring = wrap(S.ring + S.spin * dt); }
+function tap(t) {
+  const ev = [];
+  if (S.phase === 'ready') { S.phase = 'playing'; S.sim = t; resetD(); ev.push(['started']); return ev; }
+  if (S.phase !== 'playing') return ev;
+  const tt = Math.max(t, S.sim - 0.034); move(tt - S.sim); S.sim = tt;
+  let near = -1, na = Infinity, ns = 0;
+  S.balls.forEach((b, i) => { if (b.alive && !b.guarded) { const d = sd(b); if (Math.abs(d) < na) { near = i; na = Math.abs(d); ns = d; } } });
+  if (near >= 0 && na <= S.cfg.win) {
+    if (S.balls[near].kind === 'bomb') { S.balls[near].alive = false; miss('bomb', near, ev); } else hit(near, na, ev);
+  } else miss(ns > 0 ? 'early' : 'late', -1, ev);
+  resetD(); return ev;
+}
+function advance(t) {
+  const ev = [];
+  if (S.phase !== 'playing') return ev;
+  move(Math.min(t - S.sim, 0.05)); S.sim = t;
+  const w = S.cfg.win;
+  for (let i = 0; i < S.balls.length; i++) {
+    const b = S.balls[i]; if (!b.alive) continue;
+    const d = sd(b);
+    if (b.guarded || b.kind === 'bomb') { if (Math.abs(d) > w) b.guarded = false; b.last = d; continue; }
+    const crossed = b.last > -w && d <= -w && d > -1.2; b.last = d;
+    if (crossed) { miss('passed', i, ev); if (S.phase !== 'playing') break; }
+  }
+  return ev;
+}
+function hit(i, dist, ev) {
+  const b = S.balls[i]; b.hits--; if (b.hits <= 0) b.alive = false; else b.guarded = true;
+  const perfect = dist <= S.cfg.perfect; S.combo++; S.maxCombo = Math.max(S.maxCombo, S.combo);
+  let pts = 100 + (perfect ? 100 : 0) + Math.min(S.combo - 1, 20) * 20; if (b.kind === 'gold') pts *= 2;
+  S.score += pts; if (perfect) S.perfects++;
+  S.dir = -S.dir; S.speed = Math.min(S.speed * (1 + S.cfg.ramp), S.cfg.maxSpeed);
+  if (b.kind === 'ice') S.slowUntil = S.sim + 2.5;
+  ev.push(['hit', i, pts, perfect, S.combo]);
+  if (alive() === 0) {
+    S.phase = 'cleared'; for (const x of S.balls) x.alive = false;
+    let bonus = 250 * S.level + S.lives * 150; if (S.boss) bonus *= 2;
+    S.bonus = bonus; S.score += bonus; ev.push(['cleared', bonus, S.lives]);
+  }
+}
+function miss(kind, ball, ev) {
+  S.lives = Math.max(0, S.lives - 1); S.combo = 0; ev.push(['miss', kind, ball]);
+  if (S.lives === 0) { S.phase = 'over'; ev.push(['over']); }
+}
+
+// ---------- Progress (this browser only) ----------
+const KEY = 'balllock.web.v1';
+let P = { level: 1, high: 0, bestLevel: 1, pops: 0, bestCombo: 0, sound: true, daily: {}, streak: 0, bestStreak: 0, lastClear: null };
+try { Object.assign(P, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(P)); } catch (e) {} };
+function today() { const d = new Date(); return Math.round((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - Date.UTC(2000, 0, 1)) / 864e5); }
+const dailyLevel = day => 6 + ((day % 7) + 7) % 7;
+const streakOn = day => P.lastClear === day || P.lastClear === day - 1 ? P.streak : 0;
+
+// ---------- Sound (WebAudio, made in code) ----------
+let ac = null;
+function audio() { if (!P.sound) return null; try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); } catch (e) { return null; } return ac; }
+function tone(f, d, type = 'sine', v = 0.18, to = null, delay = 0) {
+  const a = audio(); if (!a) return; const t = a.currentTime + delay, o = a.createOscillator(), g = a.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t); if (to) o.frequency.exponentialRampToValueAtTime(to, t + d);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+  o.connect(g).connect(a.destination); o.start(t); o.stop(t + d + 0.02);
+}
+function noise(d, v = 0.25, delay = 0, lp = 1800) {
+  const a = audio(); if (!a) return; const t = a.currentTime + delay, n = Math.floor(a.sampleRate * d), buf = a.createBuffer(1, n, a.sampleRate), ch = buf.getChannelData(0);
+  for (let i = 0; i < n; i++) ch[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 2;
+  const s = a.createBufferSource(), g = a.createGain(), f = a.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = lp;
+  s.buffer = buf; g.gain.value = v; s.connect(f).connect(g).connect(a.destination); s.start(t);
+}
+const SFX = {
+  hit: c => { tone(520 + Math.min(c, 12) * 45, 0.12, 'triangle', 0.2, 900 + Math.min(c, 12) * 60); },
+  perfect: () => tone(1568, 0.25, 'sine', 0.12, null, 0.03),
+  miss: () => { tone(180, 0.28, 'sawtooth', 0.12, 70); },
+  gold: () => { tone(1319, 0.15, 'sine', 0.12); tone(1976, 0.22, 'sine', 0.1, null, 0.07); },
+  ice: () => tone(2400, 0.3, 'sine', 0.08, 1200),
+  crack: () => noise(0.08, 0.3, 0, 4000),
+  bomb: () => { noise(0.6, 0.5, 0, 900); tone(90, 0.5, 'sine', 0.3, 40); },
+  unlock: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.22, 'triangle', 0.14, null, i * 0.07)),
+  close: () => { noise(0.05, 0.25, 0.2, 2500); tone(140, 0.12, 'square', 0.08, 90, 0.2); },
+  over: () => [392, 330, 262].forEach((f, i) => tone(f, 0.3, 'triangle', 0.14, null, i * 0.16)),
+  click: () => tone(900, 0.04, 'square', 0.05),
+};
+const sfx = (k, x) => { if (P.sound) try { SFX[k](x); } catch (e) {} };
+
+// ---------- App state ----------
+let screen = 'menu', mode = 'campaign', dailyDay = 0, overlay = null, revives = 0, newRecord = false;
+let theme = THEMES[0], levelStartedAt = 0, lockAt = -9, lockOpening = false, lastHit = -9, lastMiss = -9;
+let parts = [], rings = [], texts = [], shake = 0, flash = 0, pendingOv = null, pendingAt = 0;
+const demo = { needle: 0, dir: 1, balls: [] };
+function demoReset() { const lay = layout(config(Math.max(1, P.level)), Math.random); demo.balls = lay.angles.map((a, i) => ({ a, kind: lay.kinds[i], alive: true })); }
+
+function setTheme(t) {
+  if (t === theme && document.body.dataset.t) return; theme = t; document.body.dataset.t = t.name;
+  const r = document.documentElement.style;
+  r.setProperty('--bgTop', t.top); r.setProperty('--bgMid', t.mid); r.setProperty('--bg', t.bg); r.setProperty('--nl', t.nl); r.setProperty('--nr', t.nr);
+}
+function hud() {
+  const g = screen === 'game';
+  $('hBalls').textContent = g ? alive() : config(P.level).count;
+  $('hLv').textContent = g ? S.level : P.level;
+  $('hLvT').textContent = g && mode === 'daily' ? 'GÜNLÜK' : 'LEVEL';
+  $('hRkT').textContent = g && mode === 'daily' ? 'BUGÜN EN İYİ' : 'REKOR';
+  $('hRk').textContent = (g && mode === 'daily' ? Math.max(P.daily[dailyDay]?.score || 0, S.score) : Math.max(P.high, g ? S.score : 0)).toLocaleString('tr-TR');
+  [...$('hearts').children].forEach((h, i) => h.classList.toggle('off', i >= (g ? S.lives : 3)));
+  $('bScore').textContent = S.score.toLocaleString('tr-TR'); $('bCombo').textContent = 'x' + S.combo;
+  $('menu').hidden = g; $('bar').hidden = !g; $('pauseBtn').hidden = !g; $('soundBtn').hidden = g;
+  $('soundBtn').textContent = P.sound ? '♪' : '✕'; $('soundBtn').setAttribute('aria-label', P.sound ? 'Sesi kapat' : 'Sesi aç');
+  $('startLv').textContent = P.level > 1 ? 'LEVEL ' + P.level : '';
+  const d = today(), res = P.daily[d], st = streakOn(d);
+  $('dailyS').textContent = res ? (res.stars > 0 ? `Bugün açıldı · ${res.score.toLocaleString('tr-TR')} puan · ${'★'.repeat(res.stars)}` : 'Bugün denendi · tekrar dene') : 'Yeni kilit hazır!';
+  $('dailyS').classList.toggle('new', !res); $('dailyF').textContent = st > 0 ? '🔥 ' + st : '';
+  setTheme(g ? (mode === 'daily' ? THEMES[((dailyDay % 5) + 5) % 5] : THEMES[config(S.level).chapter % 5]) : THEMES[config(P.level).chapter % 5]);
+}
+
+function start(level, m) {
+  const now = performance.now() / 1000;
+  if (mode === 'daily') {
+    const rnd = mulberry(dailyDay * 2654435761); const L = dailyLevel(dailyDay), lay = layout(config(L), rnd);
+    if (!lay.boss) lay.spin = dailyDay % 2 === 0 ? 0.2 : -0.2;
+    startSession(L, 'new', lay);
+  } else startSession(level, m, layout(config(level), Math.random));
+  if (m === 'new') { newRecord = false; revives = 0; }
+  screen = 'game'; overlay = null; pendingOv = null; showOv(null); parts = []; rings = []; texts = [];
+  levelStartedAt = now; lastHit = lastMiss = -9; lockOpening = false; lockAt = now; sfx('close'); hud();
+}
+const lockOpen = now => { const t = now - lockAt; return lockOpening ? Math.min(1, Math.max(0, t / 0.7)) : Math.max(0, 1 - Math.max(0, t) / 0.28); };
+
+// ---------- Effects ----------
+function burst(x, y, n, power, color) { for (let i = 0; i < n; i++) { const a = Math.random() * TAU, v = (0.3 + Math.random()) * power; parts.push({ x, y, vx: Math.sin(a) * v, vy: -Math.cos(a) * v, life: 0.5 + Math.random() * 0.5, age: 0, c: color || (Math.random() < 0.5 ? theme.nl : '#FFD23F') }); } }
+function ring(x, y, color, to = 0.35, life = 0.45, from = 0.08) { rings.push({ x, y, c: color, from, to, life, age: 0 }); }
+const say = (t, style, angle, now) => texts.push({ t, style, angle, born: now });
+const pt = a => [Math.sin(a), -Math.cos(a)];
+const COLORS = { normal: '#FF4D3A', gold: '#FFC83A', ice: '#9EEBFF', double: '#B36BFF', bomb: '#2A2E3A' };
+
+function handle(ev, now) {
+  for (const e of ev) {
+    if (e[0] === 'started') sfx('click');
+    if (e[0] === 'hit') {
+      const [, i, pts, perfect, combo] = e, b = S.balls[i], a = worldA(b), [x, y] = pt(a), popped = !b.alive;
+      if (popped) P.pops++;
+      lastHit = now; const big = perfect || b.kind === 'gold';
+      burst(x, y, popped ? (big ? 60 : 38) : 18, big ? 1.25 : 1, COLORS[b.kind] === '#2A2E3A' ? null : COLORS[b.kind]);
+      ring(x, y, b.kind === 'ice' ? '#9EEBFF' : big ? '#FFD23F' : '#FFFFFF');
+      say('+' + pts, 'pts', a, now);
+      if (b.kind === 'gold') { say('ALTIN x2!', 'perfect', null, now); sfx('gold'); }
+      else if (b.kind === 'ice') { say('YAVAŞLADI!', 'combo', null, now); sfx('ice'); }
+      else if (b.kind === 'double' && !popped) { say('ÇATLADI!', 'combo', null, now); sfx('crack'); }
+      else if (perfect) say('MÜKEMMEL!', 'perfect', null, now);
+      else if (combo >= 3) say('KOMBO x' + combo, 'combo', null, now);
+      sfx('hit', combo); if (perfect) sfx('perfect');
+      if (navigator.vibrate) try { navigator.vibrate(8); } catch (x) {}
+    }
+    if (e[0] === 'miss') {
+      const [, kind, ball] = e; lastMiss = now; shake = reduceMotion ? 0 : 1; flash = reduceMotion ? 0.5 : 1;
+      const a = ball >= 0 ? worldA(S.balls[ball]) : wrap(S.needle + S.ring), [x, y] = pt(a);
+      if (kind === 'bomb') { burst(x, y, 90, 1.6, '#FF5A2A'); ring(x, y, '#FF5A2A', 0.6, 0.6); sfx('bomb'); }
+      say({ early: 'ERKEN!', late: 'GEÇ!', passed: 'KAÇTI!', bomb: 'BOMBA!' }[kind], 'miss', a, now); sfx('miss');
+      if (navigator.vibrate) try { navigator.vibrate([20, 40, 20]); } catch (x) {}
+    }
+    if (e[0] === 'cleared') {
+      const [, bonus, stars] = e, L = S.level;
+      const sum = { cleared: true, level: L, stars, score: S.score, bonus, perfects: S.perfects, balls: S.balls.filter(b => b.kind !== 'bomb').length, combo: S.maxCombo, boss: S.boss, daily: mode === 'daily' };
+      if (mode === 'campaign') {
+        P.level = L + 1; P.bestLevel = Math.max(P.bestLevel, L + 1);
+        if (S.score > P.high) { P.high = S.score; newRecord = true; }
+        if (config(L + 1).chapter !== config(L).chapter) sum.theme = THEMES[config(L + 1).chapter % 5].name;
+        sum.nextBoss = isBoss(L + 1);
+      } else {
+        const old = P.daily[dailyDay] || { score: 0, stars: 0 };
+        P.daily[dailyDay] = { score: Math.max(old.score, S.score), stars: Math.max(old.stars, stars) };
+        if (P.lastClear !== dailyDay) { P.streak = P.lastClear === dailyDay - 1 ? P.streak + 1 : 1; P.lastClear = dailyDay; P.bestStreak = Math.max(P.bestStreak, P.streak); }
+        sum.streak = P.streak;
+      }
+      P.bestCombo = Math.max(P.bestCombo, S.maxCombo); save();
+      S.balls.forEach((b, i) => { const [x, y] = pt(worldA(b)); setTimeout(() => burst(x, y, b.kind === 'bomb' ? 10 : 28, 0.9), 80 + i * 60); });
+      ring(0, 0, '#FFD23F', 1.4, 0.9, 0.2); lockOpening = true; lockAt = now; setTimeout(() => burst(-0.4, -1.3, 40, 1), 120);
+      texts = texts.filter(t => t.angle !== null); say('KİLİT AÇILDI!', 'unlocked', null, now);
+      sfx('unlock'); pendingOv = sum; pendingAt = now + 1.15;
+    }
+    if (e[0] === 'over') {
+      if (mode === 'campaign') { if (S.score > P.high) { P.high = S.score; newRecord = true; } }
+      else { const old = P.daily[dailyDay] || { score: 0, stars: 0 }; P.daily[dailyDay] = { score: Math.max(old.score, S.score), stars: old.stars }; }
+      P.bestCombo = Math.max(P.bestCombo, S.maxCombo); save();
+      pendingOv = { over: true, score: S.score, level: S.level, combo: S.maxCombo, daily: mode === 'daily', record: mode === 'campaign' && newRecord,
+        high: mode === 'daily' ? P.daily[dailyDay].score : P.high }; pendingAt = now + 0.65;
+    }
+  }
+  hud();
+}
+
+// ---------- Overlays ----------
+const fmt = n => n.toLocaleString('tr-TR');
+const stat = (k, v) => `<div><small>${k}</small><b>${v}</b></div>`;
+function showOv(html) { overlay = html ? overlay : null; $('ov').hidden = !html; if (html) { $('card').innerHTML = html; $('card').querySelector('button')?.focus({ preventScroll: true }); } }
+function cardFor(o) {
+  if (o === 'paused') return `<h2>DURAKLATILDI</h2><p>Level ${S.level} · Skor ${fmt(S.score)}</p>
+    <button class="btn pri" data-a="resume">DEVAM ET</button><button class="btn" data-a="restart">BÖLÜMÜ YENİDEN BAŞLAT</button><button class="btn" data-a="menu">ANA MENÜ</button>`;
+  if (o === 'records') return `<h2 style="color:var(--gold)">REKORLAR</h2><div class="grid">${stat('Rekor', fmt(P.high))}${stat('En iyi level', P.bestLevel)}${stat('Patlatılan top', fmt(P.pops))}${stat('En iyi kombo', 'x' + P.bestCombo)}${stat('Günlük seri', streakOn(today()) + ' gün')}${stat('En uzun seri', P.bestStreak + ' gün')}</div>
+    <button class="btn pri" data-a="play">DEVAM ET · LEVEL ${P.level}</button>${P.level > 1 ? '<button class="btn" data-a="fromOne">LEVEL 1\'DEN BAŞLA</button>' : ''}<button class="btn" data-a="close">KAPAT</button>
+    <p class="note">Web sürümü: ilerleme yalnızca bu tarayıcıda saklanır.</p>`;
+  if (o.cleared) return `<h2 style="color:var(--gold);text-shadow:0 0 10px #ffd23f99">${o.daily ? 'GÜNLÜK KİLİT AÇILDI!' : o.boss ? 'BOSS KİLİDİ AÇILDI!' : 'BÖLÜM TAMAMLANDI!'}</h2>
+    <p>${o.daily ? '🔥 Seri: ' + o.streak + ' gün' : 'Level ' + (o.level + 1) + ' kilidi açıldı'}</p>
+    <div class="stars">${[0, 1, 2].map(i => `<span class="${i < o.stars ? 'on' : ''}">★</span>`).join('')}</div>
+    <div class="grid">${stat('Skor', fmt(o.score))}${stat(o.boss ? 'Boss bonusu' : 'Bölüm bonusu', '+' + fmt(o.bonus))}${stat('Mükemmel', o.perfects + '/' + o.balls)}${stat('En iyi kombo', 'x' + o.combo)}</div>
+    ${o.theme ? `<span class="badge" style="color:var(--gold)">✦ YENİ KASA: ${o.theme}</span>` : o.nextBoss ? '<span class="badge" style="color:var(--miss)">SIRADA: BOSS KİLİDİ</span>' : ''}
+    <button class="btn pri" data-a="${o.daily ? 'daily' : 'next'}">${o.daily ? 'TEKRAR OYNA' : 'SONRAKİ BÖLÜM ▶'}</button><button class="btn" data-a="menu">ANA MENÜ</button>`;
+  const canRevive = !o.daily && revives < 1;
+  return `<h2 style="color:var(--miss);text-shadow:0 0 10px #ff4a4a99">OYUN BİTTİ</h2><p>${o.daily ? 'Günlük kilit açılmadı' : 'Canların tükendi'}</p>
+    ${o.record ? '<span class="badge" style="color:#2A1600;background:linear-gradient(90deg,#FFD23F,#FF8A00);border:0">YENİ REKOR!</span>' : ''}
+    <div class="grid">${stat('Skor', fmt(o.score))}${stat(o.daily ? 'Bugün en iyi' : 'Rekor', fmt(o.high))}${stat(o.daily ? 'Kilit leveli' : 'Ulaşılan level', o.level)}${stat('En iyi kombo', 'x' + o.combo)}</div>
+    ${canRevive ? '<button class="btn pri" data-a="revive">♥ DEVAM ET<small>+1 can · web sürümünde reklam yok</small></button>' : ''}
+    <button class="btn ${canRevive ? '' : 'pri'}" data-a="retry">TEKRAR DENE</button><button class="btn" data-a="menu">ANA MENÜ</button>`;
+}
+function openOv(o) { overlay = o; showOv(cardFor(o)); }
+function goMenu() { screen = 'menu'; mode = 'campaign'; overlay = null; pendingOv = null; showOv(null); texts = []; parts = []; demoReset(); lockOpening = false; lockAt = performance.now() / 1000; hud(); }
+$('card').addEventListener('click', e => {
+  const a = e.target.closest('button')?.dataset.a; if (!a) return; sfx('click');
+  const now = performance.now() / 1000;
+  if (a === 'resume') { showOv(null); overlay = null; S.sim = now; resetD(); }
+  if (a === 'restart') start(S.level, mode === 'campaign' ? 'restart' : 'new');
+  if (a === 'menu') goMenu();
+  if (a === 'close') { showOv(null); overlay = null; }
+  if (a === 'play') { mode = 'campaign'; start(P.level, 'new'); }
+  if (a === 'fromOne') { P.level = 1; save(); mode = 'campaign'; start(1, 'new'); }
+  if (a === 'next') start(S.level + 1, 'next');
+  if (a === 'daily') start(0, 'new');
+  if (a === 'retry') start(S.level, 'new');
+  if (a === 'revive' && S.phase === 'over') {
+    revives++; S.lives = 1; S.combo = 0; S.slowUntil = -1; S.phase = 'ready'; resetD();
+    showOv(null); overlay = null; texts = []; say('DEVAM!', 'unlocked', null, now); sfx('close'); hud();
+  }
+});
+
+// ---------- Input ----------
+function press(t) {
+  audio();
+  if (screen !== 'game' || overlay) return;
+  const now = performance.now() / 1000;
+  handle(tap(Math.min(t, now)), now);
+}
+$('dial').addEventListener('pointerdown', e => { e.preventDefault(); press(e.timeStamp / 1000); });
+addEventListener('keydown', e => {
+  if (e.code === 'Space' || e.code === 'Enter') { if (screen === 'game' && !overlay) { e.preventDefault(); press(e.timeStamp / 1000); } }
+  if (e.code === 'Escape' && screen === 'game' && !overlay && (S.phase === 'ready' || S.phase === 'playing')) openOv('paused');
+});
+$('startBtn').onclick = () => { sfx('click'); mode = 'campaign'; start(P.level, 'new'); };
+$('dailyBtn').onclick = () => { sfx('click'); mode = 'daily'; dailyDay = today(); start(0, 'new'); };
+$('recBtn').onclick = () => { sfx('click'); openOv('records'); };
+$('soundBtn').onclick = () => { P.sound = !P.sound; save(); sfx('click'); hud(); };
+$('pauseBtn').onclick = () => { if (!overlay && !pendingOv && (S.phase === 'ready' || S.phase === 'playing')) { sfx('click'); openOv('paused'); } };
+document.addEventListener('visibilitychange', () => { if (document.hidden && screen === 'game' && !overlay && !pendingOv && (S.phase === 'ready' || S.phase === 'playing')) openOv('paused'); });
+
+// ---------- Drawing ----------
+const cv = $('dial'), cx = cv.getContext('2d');
+let W = 0, H = 0, DPR = 1;
+new ResizeObserver(() => { DPR = Math.min(devicePixelRatio || 1, 2); W = cv.clientWidth; H = cv.clientHeight; cv.width = W * DPR; cv.height = H * DPR; }).observe(cv);
+
+function shackle(r, open) {
+  const lift = open * 0.28 * r, swing = Math.min(1, open * 1.1) * 0.75, hw = 0.4 * r, top = -1.32 * r, bottom = -0.82 * r;
+  cx.save(); cx.translate(hw, bottom - lift); cx.rotate(-swing * (open > 0.3 ? 1 : open / 0.3)); cx.translate(-hw, -(bottom));
+  const g = cx.createLinearGradient(-hw, 0, hw, 0); theme.metal.forEach((c, i) => g.addColorStop(i / (theme.metal.length - 1), c));
+  cx.lineCap = 'round'; cx.lineWidth = 0.12 * r; cx.strokeStyle = g; cx.shadowColor = theme.nr; cx.shadowBlur = 0.08 * r;
+  cx.beginPath(); cx.moveTo(-hw, bottom); cx.lineTo(-hw, top + hw); cx.arc(0, top + hw, hw, Math.PI, 0); cx.lineTo(hw, bottom); cx.stroke();
+  cx.shadowBlur = 0; cx.lineWidth = 0.035 * r; cx.strokeStyle = '#ffffff70';
+  cx.beginPath(); cx.moveTo(-hw - 0.02 * r, bottom - 0.05 * r); cx.lineTo(-hw - 0.02 * r, top + hw); cx.arc(0, top + hw, hw + 0.02 * r, Math.PI, Math.PI * 1.6); cx.stroke();
+  cx.restore();
+}
+function ballSprite(b, x, y, br, now, hl) {
+  const c = COLORS[b.kind];
+  cx.shadowColor = b.kind === 'bomb' ? '#FF3A24' : c; cx.shadowBlur = br * 0.9;
+  const g = cx.createRadialGradient(x - br * 0.35, y - br * 0.35, br * 0.1, x, y, br);
+  g.addColorStop(0, b.kind === 'bomb' ? '#5A6070' : '#ffffff'); g.addColorStop(0.25, c); g.addColorStop(1, b.kind === 'bomb' ? '#0A0C12' : c);
+  cx.fillStyle = g; cx.beginPath(); cx.arc(x, y, br, 0, TAU); cx.fill(); cx.shadowBlur = 0;
+  cx.lineWidth = br * 0.12;
+  if (b.kind === 'gold') { cx.fillStyle = '#7A4A00'; cx.font = `700 ${br}px Oswald,sans-serif`; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText('★', x, y + br * 0.05); }
+  if (b.kind === 'ice') { cx.strokeStyle = '#ffffffcc'; for (let k = 0; k < 3; k++) { const a = k * Math.PI / 3; cx.beginPath(); cx.moveTo(x - Math.cos(a) * br * 0.55, y - Math.sin(a) * br * 0.55); cx.lineTo(x + Math.cos(a) * br * 0.55, y + Math.sin(a) * br * 0.55); cx.stroke(); } }
+  if (b.kind === 'double') { cx.strokeStyle = '#ffffffcc'; if (b.hits >= 2) { cx.beginPath(); cx.arc(x, y, br * 0.55, 0, TAU); cx.stroke(); } else { cx.beginPath(); cx.moveTo(x - br * 0.5, y - br * 0.6); cx.lineTo(x, y - br * 0.1); cx.lineTo(x - br * 0.15, y + br * 0.2); cx.lineTo(x + br * 0.45, y + br * 0.65); cx.stroke(); } }
+  if (b.kind === 'bomb') {
+    cx.strokeStyle = '#C9A46A'; cx.beginPath(); cx.moveTo(x + br * 0.4, y - br * 0.75); cx.quadraticCurveTo(x + br * 0.9, y - br * 1.3, x + br * 1.15, y - br * 1.05); cx.stroke();
+    if (Math.sin(now * 12) > 0) { cx.fillStyle = '#FF3A24'; cx.shadowColor = '#FF3A24'; cx.shadowBlur = br; cx.beginPath(); cx.arc(x + br * 1.15, y - br * 1.05, br * 0.22, 0, TAU); cx.fill(); cx.shadowBlur = 0; }
+    cx.strokeStyle = '#FF3A2499'; cx.lineWidth = br * 0.1; cx.beginPath(); cx.arc(x, y, br * 1.3, 0, TAU); cx.stroke();
+  }
+  if (hl) { cx.strokeStyle = '#ffffff'; cx.lineWidth = br * 0.16; cx.beginPath(); cx.arc(x, y, br * 1.18, 0, TAU); cx.stroke(); }
+}
+function draw(now, dt) {
+  cx.setTransform(DPR, 0, 0, DPR, 0, 0); cx.clearRect(0, 0, W, H);
+  const r = Math.min(W * 0.41, H * 0.33), ox = W / 2, oy = H / 2 + 0.2 * r;
+  const sx = shake > 0 ? (Math.random() - 0.5) * 14 * shake : 0, sy = shake > 0 ? (Math.random() - 0.5) * 14 * shake : 0;
+  shake = Math.max(0, shake - dt * 3); flash = Math.max(0, flash - dt * 2.5);
+  cx.save(); cx.translate(ox + sx, oy + sy);
+  const game = screen === 'game', open = lockOpen(now);
+  // halo
+  const fever = game && S.combo >= 6 ? Math.min(1, (S.combo - 5) / 5) : 0;
+  cx.lineWidth = 0.05 * r; cx.shadowBlur = 0.25 * r;
+  for (const [c, a0, a1] of [[theme.nl, Math.PI / 2, Math.PI * 1.5], [theme.nr, -Math.PI / 2, Math.PI / 2]]) { cx.strokeStyle = cx.shadowColor = c; cx.beginPath(); cx.arc(0, 0, r * 1.13, a0, a1); cx.stroke(); }
+  if (fever) { cx.strokeStyle = cx.shadowColor = '#FFC83A'; cx.globalAlpha = fever * (0.55 + 0.45 * Math.sin(now * 9)); cx.lineWidth = 0.09 * r; cx.beginPath(); cx.arc(0, 0, r * 1.2, 0, TAU); cx.stroke(); cx.globalAlpha = 1; }
+  cx.shadowBlur = 0;
+  shackle(r, open);
+  // face + metal
+  const fg = cx.createRadialGradient(0, -0.2 * r, 0, 0, 0, r * 1.05); theme.face.forEach((c, i) => fg.addColorStop(i / 2, c));
+  cx.fillStyle = fg; cx.beginPath(); cx.arc(0, 0, r * 1.06, 0, TAU); cx.fill();
+  const mg = cx.createLinearGradient(0, -r, 0, r); theme.metal.forEach((c, i) => mg.addColorStop(i / (theme.metal.length - 1), c));
+  cx.strokeStyle = mg; cx.lineWidth = 0.16 * r; cx.beginPath(); cx.arc(0, 0, r, 0, TAU); cx.stroke();
+  cx.strokeStyle = '#00000088'; cx.lineWidth = 0.02 * r; cx.beginPath(); cx.arc(0, 0, r - 0.09 * r, 0, TAU); cx.stroke();
+  for (let k = 0; k < 60; k++) { const a = k / 60 * TAU, l = k % 5 ? 0.04 : 0.08; cx.strokeStyle = '#ffffff22'; cx.lineWidth = 1.5; cx.beginPath(); cx.moveTo(Math.sin(a) * r * 0.82, -Math.cos(a) * r * 0.82); cx.lineTo(Math.sin(a) * r * (0.82 - l), -Math.cos(a) * r * (0.82 - l)); cx.stroke(); }
+  if (game && S.slowUntil > now && S.phase === 'playing') { const f = Math.min(1, (S.slowUntil - S.sim) / 2.5); cx.fillStyle = `rgba(150,230,255,${0.16 * f})`; cx.beginPath(); cx.arc(0, 0, r * 1.06, 0, TAU); cx.fill(); }
+  // keyhole
+  const kg = 0.6 + 0.4 * open; cx.shadowColor = '#FFC83A'; cx.shadowBlur = 0.2 * r * kg; cx.fillStyle = `rgba(255,200,58,${0.25 + 0.5 * open})`;
+  cx.beginPath(); cx.arc(0, -0.04 * r, 0.085 * r, 0, TAU); cx.fill(); cx.beginPath(); cx.moveTo(-0.045 * r, 0); cx.lineTo(0.045 * r, 0); cx.lineTo(0.07 * r, 0.17 * r); cx.lineTo(-0.07 * r, 0.17 * r); cx.fill(); cx.shadowBlur = 0;
+  // balls
+  const br = 0.085 * r;
+  if (game) {
+    const moving = S.phase === 'playing' && !overlay;
+    S.balls.forEach((b, i) => {
+      if (!b.alive) return; const grow = Math.min(1, Math.max(0, (now - levelStartedAt - i * 0.07) / 0.35));
+      const [x, y] = pt(worldA(b)); ballSprite(b, x * r, y * r, br * (0.3 + 0.7 * grow), now, moving && !b.guarded && b.kind !== 'bomb' && Math.abs(sd(b)) <= S.cfg.win);
+    });
+  } else demo.balls.forEach(b => { if (b.alive) { const [x, y] = pt(b.a); ballSprite(b, x * r, y * r, br, now, false); } });
+  // needle
+  const na = game ? wrap(S.needle + S.ring) : demo.needle, dir = game ? S.dir : demo.dir;
+  const col = now - lastMiss < 0.45 ? '#FF4A4A' : now - lastHit < 0.18 ? '#BFF6FF' : theme.needle;
+  if (!game || S.phase === 'playing') for (let k = 8; k > 0; k--) { const a = na - dir * k * 0.045; cx.strokeStyle = col; cx.globalAlpha = 0.25 * (1 - k / 9); cx.lineWidth = 0.05 * r; cx.beginPath(); cx.moveTo(Math.sin(a) * r * 0.22, -Math.cos(a) * r * 0.22); cx.lineTo(Math.sin(a) * r * 1.06, -Math.cos(a) * r * 1.06); cx.stroke(); }
+  cx.globalAlpha = 1; cx.strokeStyle = col; cx.shadowColor = col; cx.shadowBlur = 0.12 * r; cx.lineCap = 'round'; cx.lineWidth = 0.045 * r;
+  cx.beginPath(); cx.moveTo(Math.sin(na) * r * 0.2, -Math.cos(na) * r * 0.2); cx.lineTo(Math.sin(na) * r * 1.1, -Math.cos(na) * r * 1.1); cx.stroke();
+  cx.lineWidth = 0.018 * r; cx.strokeStyle = '#ffffff'; cx.stroke(); cx.shadowBlur = 0;
+  // effects
+  for (const g of rings) { g.age += dt; const k = g.age / g.life; if (k >= 1) continue; cx.strokeStyle = g.c; cx.globalAlpha = 1 - k; cx.lineWidth = 0.03 * r * (1 - k) + 1; cx.beginPath(); cx.arc(g.x * r, g.y * r, r * (g.from + (g.to - g.from) * k), 0, TAU); cx.stroke(); }
+  rings = rings.filter(g => g.age < g.life);
+  for (const p of parts) { p.age += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.96; p.vy = p.vy * 0.96 + 0.6 * dt; const k = 1 - p.age / p.life; if (k <= 0) continue; cx.globalAlpha = k; cx.fillStyle = p.c; cx.beginPath(); cx.arc(p.x * r, p.y * r, 0.022 * r * k + 0.5, 0, TAU); cx.fill(); }
+  parts = parts.filter(p => p.age < p.life); cx.globalAlpha = 1;
+  // texts
+  cx.textAlign = 'center'; cx.textBaseline = 'middle';
+  texts = texts.filter(t => now - t.born < 0.95);
+  for (const t of texts) {
+    const k = (now - t.born) / 0.95; let x = 0, y = -0.42 * r, size = 0.2 * r;
+    if (t.angle !== null) { const [px, py] = pt(t.angle); x = px * r * 1.3; y = py * r * 1.3 - k * 0.2 * r; size = 0.13 * r; } else y -= k * 0.12 * r;
+    if (t.style === 'unlocked') { size = 0.21 * r; y = -0.45 * r; }
+    const c = { pts: '#FFFFFF', perfect: '#FFD23F', combo: '#38E1FF', miss: '#FF4A4A', unlocked: '#FFD23F' }[t.style];
+    cx.globalAlpha = k < 0.75 ? 1 : (1 - k) / 0.25; cx.font = `700 ${size * (1 + 0.15 * Math.max(0, 0.2 - k) * 5)}px Oswald,sans-serif`;
+    const half = cx.measureText(t.t).width / 2 + 6; x = Math.max(-ox + half, Math.min(W - ox - half, x));
+    cx.fillStyle = c; cx.shadowColor = c; cx.shadowBlur = 12; cx.fillText(t.t, x, y);
+  }
+  cx.globalAlpha = 1; cx.shadowBlur = 0;
+  // ready intro
+  if (game && S.phase === 'ready' && !overlay) {
+    let title = 'LEVEL ' + S.level, sub = null, sc = '#FFD23F';
+    if (mode === 'daily') { title = 'GÜNLÜK KİLİT'; sub = 'Herkese aynı kilit · bugün'; }
+    else if (S.boss) { title = 'BOSS KİLİDİ'; sub = PATTERNS[(Math.floor(S.level / 5) - 1) % 4] + ' · çember dönüyor'; sc = '#FF4A4A'; }
+    else if (introduced(S.level)) { const [n, h] = NAMES[introduced(S.level)]; title = 'YENİ: ' + n; sub = h; }
+    if (revives && S.lives === 1 && texts.length) title = '';
+    cx.fillStyle = sc; cx.shadowColor = sc; cx.shadowBlur = 14; cx.font = `700 ${r * (sub ? 0.15 : 0.2)}px Oswald,sans-serif`; if (title) cx.fillText(title, 0, -0.4 * r);
+    cx.shadowBlur = 0; if (sub) { cx.fillStyle = '#EEF3FF'; cx.font = `600 ${r * 0.085}px Oswald,sans-serif`; cx.fillText(sub, 0, -0.24 * r); }
+    cx.fillStyle = '#ffffff'; cx.globalAlpha = 0.6 + 0.4 * Math.sin(now * 4); cx.font = `600 ${r * 0.1}px Oswald,sans-serif`; cx.fillText('DOKUN VE BAŞLA', 0, 0.42 * r); cx.globalAlpha = 1;
+  }
+  cx.restore();
+  if (flash > 0) { cx.fillStyle = `rgba(255,40,40,${0.18 * flash})`; cx.fillRect(0, 0, W, H); }
+}
+
+let last = performance.now() / 1000;
+function frame(ts) {
+  const now = ts / 1000, dt = Math.min(0.05, Math.max(0, now - last)); last = now;
+  if (screen === 'game' && overlay !== 'paused') {
+    const ev = advance(now); if (ev.length) handle(ev, now);
+    if (pendingOv && now >= pendingAt) { const o = pendingOv; pendingOv = null; openOv(o); if (o.over) sfx('over'); }
+  } else if (screen === 'menu') {
+    demo.needle = wrap(demo.needle + demo.dir * 1.2 * dt);
+    for (const b of demo.balls) if (b.alive && b.kind !== 'bomb' && Math.abs(wrap(b.a - demo.needle)) < 0.03) {
+      b.alive = false; demo.dir = -demo.dir; const [x, y] = pt(b.a); burst(x, y, 26, 0.9); ring(x, y, '#ffffff'); lastHit = now;
+      if (!demo.balls.some(x => x.alive && x.kind !== 'bomb')) { lockOpening = true; lockAt = now; setTimeout(() => { if (screen === 'menu') { demoReset(); lockOpening = false; lockAt = performance.now() / 1000; } }, 1600); }
+      break;
+    }
+  }
+  if (auto) autoStep(now);
+  if (W) draw(now, dt);
+  requestAnimationFrame(frame);
+}
+// Demo mode for testing: #auto plays by itself, #auto-15 starts it at level 15, #auto-daily plays the daily lock.
+const am = /^#auto(?:-(\d+|daily))?$/.exec(location.hash), auto = !!am;
+function autoStep(now) {
+  if (overlay && overlay.cleared) { $('card').querySelector('[data-a=next],[data-a=daily]')?.click(); return; }
+  if (screen !== 'game' || overlay) return;
+  if (S.phase === 'ready' && now - levelStartedAt > 0.8) { press(now); return; }
+  if (S.phase !== 'playing') return;
+  for (const b of S.balls) if (b.alive && !b.guarded && b.kind !== 'bomb') { const d = sd(b); if (d <= S.cfg.perfect * 0.5 && d >= -S.cfg.win * 0.9) { press(now); return; } }
+}
+demoReset(); hud();
+if (am) { if (am[1] === 'daily') { mode = 'daily'; dailyDay = today(); start(0, 'new'); } else { mode = 'campaign'; start(+(am[1] || P.level), 'new'); } }
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>

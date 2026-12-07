@@ -8,7 +8,7 @@ Claude Code bu dosyayı her oturumda okur. Kısa tutulur; ayrıntılar `docs/` a
 
 Çıkış noktası, çalışan HTML5 prototipi: [reference/ball-lock-prototype.html](reference/ball-lock-prototype.html). iOS sürümü bu prototipin **davranışını** temel alır ama kendi kimliğini ve farklarını geliştirir (bkz. `docs/PLAN.md` → "Özgünlük").
 
-**Durum (2026-12-05):** Aşama 1 bitti: `BallLockCore` (oyun kuralları), 36 test Windows'ta geçiyor (Swift 6.4.3). Aşama 2 bitti: oynanabilir tek ekran iOS uygulaması GitHub Actions'ta derlendi, 5 uygulama testi geçti. Aşama 3 (efektler, sesler, açılış, menü, ayarlar, rekorlar) yazıldı; Oswald fontu indirilmedi (izin bekliyor). Aşama 4 (kilit görünümü ve açılma animasyonu, özel toplar, boss kilitleri, kasa temaları, günlük kilit) yazıldı: çekirdekte 63 test geçiyor. Actions'ta derlendi: 16 uygulama ve 63 çekirdek testi geçti. Oyun henüz bir insan tarafından simülatörde/cihazda oynanmadı. Aşama 5 (reklam + "Reklamsız" satın alma, devam hakkı, Game Center, ikon, mağaza belgeleri) yazıldı; TestFlight Apple Developer hesabını bekliyor (`docs/APP-STORE.md`). Depo: `github.com/mnurikahraman/BallLock` (**herkese açık**, Actions ücretsiz).
+**Durum (2026-12-05):** Aşama 1 bitti: `BallLockCore` (oyun kuralları), 36 test Windows'ta geçiyor (Swift 6.4.3). Aşama 2 bitti: oynanabilir tek ekran iOS uygulaması GitHub Actions'ta derlendi, 5 uygulama testi geçti. Aşama 3 (efektler, sesler, açılış, menü, ayarlar, rekorlar) yazıldı; Oswald fontu gömüldü (2026-12-07). Aşama 4 (kilit görünümü ve açılma animasyonu, özel toplar, boss kilitleri, kasa temaları, günlük kilit) yazıldı: çekirdekte 63 test geçiyor. Actions'ta derlendi: 16 uygulama ve 63 çekirdek testi geçti. Oyun henüz bir insan tarafından simülatörde/cihazda oynanmadı. Aşama 5 (reklam + "Reklamsız" satın alma, devam hakkı, Game Center, ikon, mağaza belgeleri) yazıldı; TestFlight Apple Developer hesabını bekliyor (`docs/APP-STORE.md`). Depo: `github.com/mnurikahraman/BallLock` (**herkese açık**, Actions ücretsiz).
 
 ## Çalışma sözleşmesi
 
@@ -78,5 +78,6 @@ xcodebuild -project BallLock.xcodeproj -scheme BallLock \
 | `docs/PLAN.md` | Oyun tasarımı, prototipten taşınanlar, özgünlük, aşamalar |
 | `docs/DECISIONS.md` | Karar günlüğü ve açık sorular |
 | `docs/APP-STORE.md` | Gelir modeli, liderlik tabloları, mağaza metinleri, gizlilik etiketi, yayın engelleri |
+| `web/index.html` | Oyunun tarayıcı sürümü (test için; kurallar çekirdekten elle aktarıldı) |
 | `docs/PRIVACY-POLICY.md` | Gizlilik politikası taslağı (yayımlanacak metin) |
 | `reference/ball-lock-prototype.html` | Davranış referansı olan HTML5 prototip |
