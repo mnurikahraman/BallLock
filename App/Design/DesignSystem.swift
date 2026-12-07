@@ -63,49 +63,39 @@ enum Motion {
 }
 
 extension Font {
-    /// Condensed bold display face standing in for the prototype's Oswald (bundled in phase 3).
+    /// Oswald, the prototype's condensed display face (bundled, SIL OFL; see Resources/Fonts/OFL.txt).
+    /// Scales with Dynamic Type relative to `style`.
     static func display(_ style: Font.TextStyle, weight: Font.Weight = .bold) -> Font {
-        .system(style, weight: weight).width(.condensed)
+        .custom(oswald(weight), size: baseSize(style), relativeTo: style)
     }
 
     static func display(size: CGFloat, weight: Font.Weight = .bold) -> Font {
-        .system(size: size, weight: weight).width(.condensed)
+        .custom(oswald(weight), fixedSize: size)
     }
-}
 
-struct PrimaryButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.display(.title3))
-            .foregroundStyle(Palette.goldInk)
-            .frame(maxWidth: .infinity, minHeight: 52)
-            .background(Capsule().fill(Palette.goldButton))
-            .overlay(Capsule().stroke(Color(hex: 0xFFEAA6), lineWidth: 2))
-            .shadow(color: Palette.gold.opacity(0.5), radius: 10)
-            .scaleEffect(configuration.isPressed ? 0.97 : 1)
+    /// PostScript names of the bundled weights; lighter requests use Medium.
+    static func oswald(_ weight: Font.Weight) -> String {
+        switch weight {
+        case .bold, .heavy, .black: "Oswald-Bold"
+        case .semibold: "Oswald-SemiBold"
+        default: "Oswald-Medium"
+        }
     }
-}
 
-struct DangerButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.display(.headline))
-            .foregroundStyle(Color(hex: 0xFF8A8A))
-            .frame(maxWidth: .infinity, minHeight: 48)
-            .overlay(Capsule().stroke(Color(hex: 0xFF5A5A), lineWidth: 2))
-            .contentShape(Capsule())
-            .scaleEffect(configuration.isPressed ? 0.97 : 1)
-    }
-}
-
-struct SecondaryButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.display(.headline))
-            .foregroundStyle(Palette.ink)
-            .frame(maxWidth: .infinity, minHeight: 48)
-            .overlay(Capsule().stroke(Color(hex: 0x4D6299), lineWidth: 2))
-            .contentShape(Capsule())
-            .scaleEffect(configuration.isPressed ? 0.97 : 1)
+    /// Default (Large) sizes of the system text styles.
+    private static func baseSize(_ style: Font.TextStyle) -> CGFloat {
+        switch style {
+        case .largeTitle: 34
+        case .title: 28
+        case .title2: 22
+        case .title3: 20
+        case .headline, .body: 17
+        case .callout: 16
+        case .subheadline: 15
+        case .footnote: 13
+        case .caption: 12
+        case .caption2: 11
+        @unknown default: 17
+        }
     }
 }
