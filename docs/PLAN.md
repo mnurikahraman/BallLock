@@ -35,7 +35,19 @@ Bu tablo `BallLockCore` testlerinde sabitlenir.
 
 ## 4. Özgünlük (Aşama 4, kullanıcı hepsini seçti)
 
-**Kilit görünümü.** Kadran yuvarlak bir asma kilit gibi çizilir: çemberin üstünde metal bir kilit kolu (U) durur, göbekte anahtar deliği vardır. Bölüm başında kol açık konumdan "klak" sesiyle kapanır. Bölüm bitince kol yukarı fırlayıp yana döner, anahtar deliği altın rengi parlar ve kıvılcımlar çıkar. Menüdeki demo da her turun sonunda kilidi açar.
+**Kilit görünümü** (2026-12-08'de kullanıcının neon görseline göre yenilendi). Kadran:
+- Çentikli krom bir çember; dış kenarında solda kırmızı, sağda mavi neon çizgi.
+- Göbekte krom bir kapak; ibre mavi ve parlıyor.
+- Arka planda köşelerden çapraz ışık huzmeleri ve kıvılcımlar.
+
+Bölüm başında "klak" sesi gelir. Bölüm bitince çember altın rengi parlar ve kıvılcımlar çıkar (eski asma kilit kolu ve anahtar deliği kaldırıldı).
+
+Menü:
+- Üst topa dokunan bir el ve "İbre topa geldiğinde DOKUN!" balonu.
+- 3 adımlı nasıl oynanır kartları.
+- Ses ve rekor için yuvarlak mavi düğmeler, aralarında altın BAŞLA.
+
+HUD panelleri köşeleri kesik ve mavi kenarlı.
 
 **Özel toplar** (`BallKind`). Her tür ilk kez çıktığı levelde mutlaka bulunur ve hazır ekranında "YENİ: …" diye tanıtılır.
 

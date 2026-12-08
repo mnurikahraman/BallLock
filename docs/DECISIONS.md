@@ -74,6 +74,16 @@ Kullanıcının isteğiyle `mnurikahraman/BallLock` herkese açık yapıldı. B�
 - **Oswald gömüldü.** Kullanıcı "mağaza dışındakileri yap" dedi; Oswald Medium, SemiBold ve Bold (SIL OFL 1.1, `googlefonts/OswaldFont`) `App/Resources/Fonts/` altına kondu, lisans `OFL.txt` yanında. `Font.display` artık Oswald kullanır ve Dynamic Type ile ölçeklenir.
 - **Oynanabilir link için web sürümü.** Appetize kullanıcının hesabını gerektirdiği için oyunun tarayıcı sürümü yazıldı (`web/index.html`) ve claude.ai artifact'i olarak yayımlandı (yalnızca sahibine açık; paylaşmak kullanıcıya kalmış). iOS uygulamasının yerini tutmaz; farklar `docs/PLAN.md` → "Web sürümü".
 
+## 2026-12-08 — Neon görsel
+
+- Kullanıcının verdiği görsele göre web ve iOS görünümü yenilendi:
+  - krom çentikli çember, kırmızı/mavi neon kenar, krom göbek;
+  - köşeleri kesik HUD panelleri, parlak mavi yuvarlak düğmeler;
+  - ışık huzmeleri, menüde dokunan el.
+- Asma kilit kolu ve anahtar deliği kaldırıldı; bölüm bitişi çemberin altın rengi parlamasıyla gösteriliyor.
+- Görseldeki alt **banner reklam alanı eklenmedi**: Aşama 5'te "banner yok" kararı verilmişti (oyun alanını küçültür, yanlış dokunmaya yol açar). Kullanıcıya soruldu.
+- Kapsam yalnızca görünüm: oyun kuralları, zorluk ve skor değişmedi.
+
 ## Açık sorular (kullanıcı karar verecek)
 
 1. ~~En düşük iOS sürümü~~ → iOS 17 (karar verildi).
