@@ -81,7 +81,7 @@ Kullanıcının isteğiyle `mnurikahraman/BallLock` herkese açık yapıldı. B�
   - köşeleri kesik HUD panelleri, parlak mavi yuvarlak düğmeler;
   - ışık huzmeleri, menüde dokunan el.
 - Asma kilit kolu ve anahtar deliği kaldırıldı; bölüm bitişi çemberin altın rengi parlamasıyla gösteriliyor.
-- Görseldeki alt **banner reklam alanı eklenmedi**: Aşama 5'te "banner yok" kararı verilmişti (oyun alanını küçültür, yanlış dokunmaya yol açar). Kullanıcıya soruldu.
+- Görseldeki alt **banner reklam alanı eklenmedi**: Aşama 5'te "banner yok" kararı verilmişti (oyun alanını küçültür, yanlış dokunmaya yol açar). Kullanıcı 2026-12-08'de onayladı: banner olmayacak.
 - Kapsam yalnızca görünüm: oyun kuralları, zorluk ve skor değişmedi.
 
 ## Açık sorular (kullanıcı karar verecek)
