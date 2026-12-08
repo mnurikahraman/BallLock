@@ -84,11 +84,12 @@ struct DialStage: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .overlay(alignment: .topLeading) {
-            // Leading side: the padlock shackle sits top centre.
+        .overlay(alignment: .topTrailing) {
+            // Beside the top ball, where the hand taps.
             if model.screen == .menu {
                 HintBubble()
                     .padding(.top, Spacing.xs)
+                    .padding(.trailing, Spacing.s)
             }
         }
         .contentShape(Rectangle())
@@ -124,9 +125,9 @@ private struct HintBubble: View {
         }
         .padding(.horizontal, Spacing.m)
         .padding(.vertical, 6)
-        .background(RoundedRectangle(cornerRadius: 14).fill(Color(hex: 0x050A19, opacity: 0.88)))
-        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color(hex: 0xA3B6DC), lineWidth: 2))
-        .shadow(color: Color(hex: 0x78A0FF).opacity(0.3), radius: 8)
+        .background(RoundedRectangle(cornerRadius: 14).fill(Color(hex: 0x060B1C, opacity: 0.92)))
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color(hex: 0xA8CBFF), lineWidth: 2))
+        .shadow(color: Color(hex: 0x3D8BFF).opacity(0.6), radius: 8)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }

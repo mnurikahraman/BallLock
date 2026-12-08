@@ -100,7 +100,7 @@ final class GameModel {
     static let missTintDuration = 0.45
     static let hitFlashDuration = 0.18
     static let maxFrameStep = 0.05
-    /// Padlock shackle: time to spring open on a clear, and to slam shut on a level start.
+    /// Lock: time for the gold glow to build on a clear, and to fade on a level start.
     static let lockOpenDuration = 0.7
     static let lockCloseDuration = 0.28
     static let feverCombo = 6
@@ -404,7 +404,7 @@ final class GameModel {
         refreshHUD()
     }
 
-    /// The shackle drops from fully open to closed.
+    /// The lock closes again (gold glow fades).
     private func closeLock(at time: Double) {
         lockOpening = false
         lockChangedAt = time
@@ -413,7 +413,7 @@ final class GameModel {
     private func openLock(at time: Double) {
         lockOpening = true
         lockChangedAt = time
-        let tip = DialRenderer.shackleTip
+        let tip = DialRenderer.unlockSparkPoint
         effects.scheduleBurst(x: tip.x, y: tip.y, at: time + 0.12)
     }
 
@@ -587,7 +587,9 @@ final class GameModel {
                 effects: effects,
                 time: now,
                 theme: theme,
-                lockOpen: lockOpen(at: now)
+                lockOpen: lockOpen(at: now),
+                tapHint: true,
+                tapHintAnimated: !reduceMotion
             )
         }
 

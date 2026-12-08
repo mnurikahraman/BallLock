@@ -45,6 +45,66 @@ enum Palette {
     )
 }
 
+/// Rectangle with cut (bevelled) corners, used for HUD panels and how-to cards.
+struct ChamferedRectangle: InsettableShape {
+    var cut: CGFloat = 12
+    var inset: CGFloat = 0
+
+    func path(in rect: CGRect) -> Path {
+        let r = rect.insetBy(dx: inset, dy: inset)
+        let c = min(max(0, cut - inset * 0.4), r.width / 2, r.height / 2)
+        var p = Path()
+        p.move(to: CGPoint(x: r.minX + c, y: r.minY))
+        p.addLine(to: CGPoint(x: r.maxX - c, y: r.minY))
+        p.addLine(to: CGPoint(x: r.maxX, y: r.minY + c))
+        p.addLine(to: CGPoint(x: r.maxX, y: r.maxY - c))
+        p.addLine(to: CGPoint(x: r.maxX - c, y: r.maxY))
+        p.addLine(to: CGPoint(x: r.minX + c, y: r.maxY))
+        p.addLine(to: CGPoint(x: r.minX, y: r.maxY - c))
+        p.addLine(to: CGPoint(x: r.minX, y: r.minY + c))
+        p.closeSubpath()
+        return p
+    }
+
+    func inset(by amount: CGFloat) -> ChamferedRectangle {
+        ChamferedRectangle(cut: cut, inset: inset + amount)
+    }
+}
+
+extension Palette {
+    /// Bright steel-blue edge of HUD panels.
+    static let panelBorder = LinearGradient(
+        colors: [Color(hex: 0xB8D8FF), Color(hex: 0x3D74E8), Color(hex: 0x16306E), Color(hex: 0x7FB0FF)],
+        startPoint: .topLeading,
+        endPoint: .bottomTrailing
+    )
+    static let panelFill = RadialGradient(
+        colors: [Color(hex: 0x17275A), Color(hex: 0x070C20)],
+        center: .top,
+        startRadius: 0,
+        endRadius: 110
+    )
+}
+
+/// HUD panel look: dark fill, bevelled corners, steel-blue edge and a blue glow.
+struct HUDPanelBackground: ViewModifier {
+    var cut: CGFloat = 12
+    var glow: Color = Palette.blue
+
+    func body(content: Content) -> some View {
+        content
+            .background(ChamferedRectangle(cut: cut).fill(Palette.panelFill))
+            .overlay(ChamferedRectangle(cut: cut).strokeBorder(Palette.panelBorder, lineWidth: 2))
+            .shadow(color: glow.opacity(0.6), radius: 7)
+    }
+}
+
+extension View {
+    func hudPanel(cut: CGFloat = 12, glow: Color = Palette.blue) -> some View {
+        modifier(HUDPanelBackground(cut: cut, glow: glow))
+    }
+}
+
 enum Spacing {
     static let xs: CGFloat = 4
     static let s: CGFloat = 8

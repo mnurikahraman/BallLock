@@ -46,21 +46,24 @@ struct DialFrame: Sendable {
     let effects: DialEffects
     let time: Double
     var theme = VaultTheme.forChapter(0)
-    /// Padlock shackle: 0 closed … 1 fully open.
+    /// Lock: 0 closed … 1 fully open (the ring glows gold).
     var lockOpen = 0.0
     /// Ice slow-down still running: 1 … 0.
     var frost = 0.0
     /// High combo: 0 … 1.
     var fever = 0.0
+    /// Menu: tapping hand and ripples on the top ball.
+    var tapHint = false
+    var tapHintAnimated = true
 }
 
 /// Draws the safe dial: face, neon halo, metal ring, ticks, balls, needle and labels.
 /// Geometry follows the HTML prototype (`buildLayers`, `drawNeedle`, `render`).
 enum DialRenderer {
     static func draw(_ frame: DialFrame, in context: inout GraphicsContext, size: CGSize) {
-        // Room above the ring for the padlock shackle.
-        let radius = max(40, min(size.width * 0.41, size.height * 0.33))
-        let center = CGPoint(x: size.width / 2, y: size.height / 2 + radius * 0.2)
+        // On the menu the dial sits a little lower to leave room for the hint bubble.
+        let radius = max(40, min(size.width * 0.42, size.height * (frame.tapHint ? 0.34 : 0.4)))
+        let center = CGPoint(x: size.width / 2, y: size.height / 2 + (frame.tapHint ? radius * 0.12 : 0))
         let geometry = Geometry(center: center, radius: radius)
 
         var scene = context
@@ -72,17 +75,18 @@ enum DialRenderer {
         }
 
         let theme = frame.theme
-        drawShackle(open: frame.lockOpen, theme: theme, geometry, in: &scene)
         drawFace(theme, frost: frame.frost, geometry, in: &scene)
         drawHalo(theme, fever: frame.fever, time: frame.time, geometry, in: &scene)
         drawRing(theme, frost: frame.frost, geometry, in: &scene)
-        drawSockets(open: frame.lockOpen, geometry, in: &scene)
-        drawTicks(geometry, in: &scene)
+        drawUnlockGlow(frame.lockOpen, geometry, in: &scene)
         drawRingFlash(frame.effects.ringFlash, geometry, in: &scene)
         drawBalls(frame, geometry, in: &scene)
         drawMissMarks(frame.effects.missMarks, geometry, in: &scene)
         drawNeedle(frame, geometry, in: &scene)
         drawEffects(frame.effects, geometry, in: &scene)
+        if frame.tapHint {
+            drawTapHint(time: frame.time, animated: frame.tapHintAnimated, geometry, in: &scene)
+        }
         drawTexts(frame, geometry, in: &scene)
         if let level = frame.readyLevel {
             drawReady(level: level, intro: frame.readyIntro, time: frame.time, geometry, in: &scene)
@@ -93,8 +97,9 @@ enum DialRenderer {
     private struct Geometry {
         let center: CGPoint
         let radius: CGFloat
-        var ballRadius: CGFloat { radius * CGFloat(LevelConfig.ballRadiusRatio) }
-        var ringWidth: CGFloat { radius * 0.1 }
+        /// Drawn a little larger than the hit geometry so the balls sit proud of the chrome band.
+        var ballRadius: CGFloat { radius * 0.1 }
+        var ringWidth: CGFloat { radius * 0.15 }
         /// Text scale relative to the prototype's 160 pt reference dial.
         var textScale: CGFloat { max(0.8, radius / 160) }
 
@@ -109,17 +114,19 @@ enum DialRenderer {
     private static func drawFace(_ theme: VaultTheme, frost: Double, _ g: Geometry, in context: inout GraphicsContext) {
         let r = g.radius
         context.fill(
-            circle(g.center, r * 0.96),
+            circle(g.center, r * 0.93),
             with: .radialGradient(
                 gradient([(theme.face.0, 0), (theme.face.1, 0.7), (theme.face.2, 1)]),
-                center: CGPoint(x: g.center.x, y: g.center.y - r * 0.2),
-                startRadius: r * 0.1,
-                endRadius: r * 0.96
+                center: CGPoint(x: g.center.x, y: g.center.y - r * 0.15),
+                startRadius: r * 0.05,
+                endRadius: r * 0.93
             )
         )
-        for k in [0.35, 0.6, 0.8] {
-            context.stroke(circle(g.center, r * k), with: .color(Color(hex: 0x78A0FF, opacity: 0.08)), lineWidth: 1)
-        }
+        // Vignette towards the rim.
+        context.fill(
+            circle(g.center, r * 0.93),
+            with: .radialGradient(Gradient(colors: [.clear, .black.opacity(0.65)]), center: g.center, startRadius: r * 0.5, endRadius: r * 0.93)
+        )
         if frost > 0 {
             // Ice ball: the face frosts over while the needle is slowed.
             context.fill(
@@ -135,14 +142,14 @@ enum DialRenderer {
     }
 
     private static func drawHalo(_ theme: VaultTheme, fever: Double, time: Double, _ g: Geometry, in context: inout GraphicsContext) {
-        let haloRadius = g.radius + g.ringWidth * 0.6
-        let style = StrokeStyle(lineWidth: g.ringWidth * 0.5, lineCap: .round)
+        let haloRadius = g.radius * 1.08
+        let style = StrokeStyle(lineWidth: g.radius * 0.07, lineCap: .butt)
         // Theme's left colour on the left half (dial angles π…2π), right colour on the right (0…π).
         let left = Color(hex: theme.neonLeft), right = Color(hex: theme.neonRight)
         for (color, from, to) in [(left, Double.pi, 2 * Double.pi), (right, 0, Double.pi)] {
             context.drawLayer { layer in
-                layer.addFilter(.shadow(color: color, radius: g.radius * 0.1))
-                layer.stroke(arc(g, haloRadius, from: from, to: to), with: .color(color), style: style)
+                layer.addFilter(.shadow(color: color, radius: g.radius * 0.16))
+                layer.stroke(arc(g, haloRadius, from: from, to: to), with: .color(color.opacity(0.6)), style: style)
             }
         }
         if fever > 0 {
@@ -155,115 +162,95 @@ enum DialRenderer {
         }
     }
 
+    /// Chrome band with an inner notched groove, edged by a neon rim that is red on the left and blue on the right.
     private static func drawRing(_ theme: VaultTheme, frost: Double, _ g: Geometry, in context: inout GraphicsContext) {
         let c = g.center, r = g.radius, w = g.ringWidth
         let metal = theme.metal
         let stops = metal.enumerated().map { i, hex in (hex, Double(i) / Double(max(1, metal.count - 1))) }
         context.stroke(
             circle(c, r),
+            with: .linearGradient(gradient(stops), startPoint: CGPoint(x: c.x - r, y: c.y - r), endPoint: CGPoint(x: c.x + r, y: c.y + r)),
+            lineWidth: w
+        )
+        context.stroke(
+            circle(c, r * 0.955),
             with: .linearGradient(
-                gradient(stops),
+                gradient([(0x1A2236, 0), (0x4A5670, 0.5), (0x141A2A, 1)]),
                 startPoint: CGPoint(x: c.x, y: c.y - r),
                 endPoint: CGPoint(x: c.x, y: c.y + r)
             ),
-            lineWidth: w
+            lineWidth: r * 0.05
         )
-        context.stroke(circle(c, r), with: .color(Color(hex: 0x080C1A, opacity: 0.88)), lineWidth: w * 0.42)
-        context.stroke(circle(c, r + w / 2), with: .color(.white.opacity(0.6)), lineWidth: 1.5)
-        context.stroke(circle(c, r - w / 2), with: .color(.white.opacity(0.25)), lineWidth: 1.5)
-        context.stroke(circle(c, r - w * 0.78), with: .color(Color(hex: 0x27304C)), lineWidth: w * 0.16)
+        let edges: [(CGFloat, Color, CGFloat)] = [
+            (0.925, .black.opacity(0.65), 0.012), (0.932, .white.opacity(0.33), 0.006),
+            (1.072, .white.opacity(0.6), 0.008), (1.08, .black.opacity(0.6), 0.01), (0.98, .white.opacity(0.19), 0.004),
+        ]
+        for (k, color, width) in edges {
+            context.stroke(circle(c, r * k), with: .color(color), lineWidth: max(1, r * width))
+        }
+        // Notches in the groove.
+        var notches = Path()
+        for i in 0..<24 {
+            let angle = Double(i) / 24 * DialMath.tau
+            notches.move(to: g.point(angle, r * 0.937))
+            notches.addLine(to: g.point(angle, r * 0.972))
+        }
+        context.stroke(notches, with: .color(Color(hex: 0xE8EEF8)), style: StrokeStyle(lineWidth: max(1.5, r * 0.014), lineCap: .round))
+        // Neon rims.
+        let left = Color(hex: theme.neonLeft), right = Color(hex: theme.neonRight), meet = Color(hex: 0xB04CFF)
+        let neon = Gradient(stops: [
+            .init(color: meet, location: 0), .init(color: right, location: 0.05), .init(color: right, location: 0.45),
+            .init(color: meet, location: 0.5), .init(color: left, location: 0.55), .init(color: left, location: 0.95),
+            .init(color: meet, location: 1),
+        ])
+        let shading = GraphicsContext.Shading.conicGradient(neon, center: c, angle: .degrees(-90))
+        context.drawLayer { layer in
+            layer.addFilter(.shadow(color: .white.opacity(0.5), radius: r * 0.03))
+            layer.stroke(circle(c, r * 1.095), with: shading, lineWidth: max(2, r * 0.022))
+        }
+        var inner = context
+        inner.opacity = 0.55
+        inner.stroke(circle(c, r * 0.915), with: shading, lineWidth: max(1, r * 0.012))
         if frost > 0 {
             context.stroke(circle(c, r), with: .color(Color(hex: 0xDFF8FF, opacity: 0.45 * frost)), lineWidth: w * 0.5)
         }
     }
 
-    // MARK: - Padlock
+    /// Where the unlock sparks fly from, in dial units: the top of the ring.
+    static let unlockSparkPoint = (x: 0.0, y: -1.0)
 
-    /// Half the distance between the shackle's legs, and its bar thickness, in dial radii.
-    static let shackleHalfWidth = 0.4
-    static let shackleThickness = 0.11
-    /// Where the shackle's left leg leaves the lock body, in dial units (for unlock sparks).
-    static let shackleTip = (x: -shackleHalfWidth, y: -0.97)
-
-    /// The U-shaped shackle on top of the ring: the whole dial reads as a round padlock.
-    /// Opening lifts it out of the body, then swings it about the right leg.
-    private static func drawShackle(open: Double, theme: VaultTheme, _ g: Geometry, in context: inout GraphicsContext) {
-        let c = g.center, r = g.radius
-        let s = r * CGFloat(shackleHalfWidth)
-        let thick = r * CGFloat(shackleThickness)
-        let baseY = c.y - r * 0.88
-        let arcY = c.y - r * 1.08
-        let lift = CGFloat(easeOutBack(min(1, open * 1.6))) * r * 0.2
-        let swing = easeOutBack(max(0, open * 1.6 - 0.6))
-
-        var path = Path()
-        path.move(to: CGPoint(x: c.x - s, y: baseY))
-        path.addLine(to: CGPoint(x: c.x - s, y: arcY))
-        let segments = 32
-        for i in 0...segments {
-            let a = Double.pi + Double.pi * Double(i) / Double(segments)
-            path.addLine(to: CGPoint(x: c.x + s * CGFloat(cos(a)), y: arcY + s * CGFloat(sin(a))))
+    /// The ring floods with gold as the lock opens.
+    private static func drawUnlockGlow(_ open: Double, _ g: Geometry, in context: inout GraphicsContext) {
+        guard open > 0 else { return }
+        context.drawLayer { layer in
+            layer.opacity = 0.6 * open
+            layer.addFilter(.shadow(color: Palette.gold, radius: g.radius * 0.18))
+            layer.stroke(circle(g.center, g.radius), with: .color(Palette.gold), lineWidth: g.ringWidth * 1.05)
         }
-        path.addLine(to: CGPoint(x: c.x + s, y: baseY))
+    }
 
+    /// Menu hint: ripples on the top ball and a hand tapping it.
+    private static func drawTapHint(time: Double, animated: Bool, _ g: Geometry, in context: inout GraphicsContext) {
+        let top = g.point(0, g.radius)
+        let t = animated ? time.truncatingRemainder(dividingBy: 1.4) / 1.4 : 0
+        if animated {
+            for offset in [0.0, 0.35] {
+                let q = (t + offset).truncatingRemainder(dividingBy: 1)
+                context.stroke(
+                    circle(top, g.radius * CGFloat(0.1 + 0.14 * q)),
+                    with: .color(.white.opacity(0.7 * (1 - q))),
+                    lineWidth: max(1.5, g.radius * 0.015)
+                )
+            }
+        }
+        let press = animated ? max(0, sin(t * 2 * .pi)) * 0.06 : 0
+        var hand = context.resolve(Image(systemName: "hand.point.up.left.fill"))
+        hand.shading = .color(.white)
+        let side = g.radius * 0.32
+        let p = CGPoint(x: top.x + g.radius * 0.2, y: top.y + g.radius * CGFloat(0.27 + press))
         var layer = context
-        layer.translateBy(x: 0, y: -lift)
-        // Swing about the bottom of the right leg.
-        layer.translateBy(x: c.x + s, y: baseY)
-        layer.rotate(by: .radians(swing * 0.38))
-        layer.translateBy(x: -(c.x + s), y: -baseY)
-
-        if open > 0 {
-            var glow = layer
-            glow.opacity = min(1, open * 2)
-            glow.addFilter(.shadow(color: Palette.gold, radius: r * 0.12))
-            glow.stroke(path, with: .color(Palette.gold.opacity(0.6)), style: StrokeStyle(lineWidth: thick * 1.1, lineCap: .round))
-        }
-        let metal = theme.metal
-        let stops = metal.enumerated().map { i, hex in (hex, Double(i) / Double(max(1, metal.count - 1))) }
-        layer.stroke(path, with: .color(Color(hex: 0x080C1A, opacity: 0.6)), style: StrokeStyle(lineWidth: thick + 3, lineJoin: .round))
-        layer.stroke(
-            path,
-            with: .linearGradient(gradient(stops), startPoint: CGPoint(x: c.x - s - thick, y: arcY), endPoint: CGPoint(x: c.x + s + thick, y: arcY)),
-            style: StrokeStyle(lineWidth: thick, lineJoin: .round)
-        )
-        layer.stroke(path, with: .color(.white.opacity(0.5)), style: StrokeStyle(lineWidth: max(1, thick * 0.12), lineJoin: .round))
-    }
-
-    /// Dark holes in the ring where the shackle's legs go in; visible once it lifts.
-    private static func drawSockets(open: Double, _ g: Geometry, in context: inout GraphicsContext) {
-        let c = g.center, r = g.radius
-        let s = r * CGFloat(shackleHalfWidth)
-        let thick = r * CGFloat(shackleThickness)
-        let y = c.y - sqrt(max(0, (r + g.ringWidth * 0.5) * (r + g.ringWidth * 0.5) - s * s))
-        for x in [c.x - s, c.x + s] {
-            let rect = CGRect(x: x - thick * 0.62, y: y - thick * 0.2, width: thick * 1.24, height: thick * 0.55)
-            context.fill(Path(roundedRect: rect, cornerRadius: thick * 0.2), with: .color(Color(hex: 0x05070F, opacity: 0.85)))
-            context.stroke(Path(roundedRect: rect, cornerRadius: thick * 0.2), with: .color(.white.opacity(0.35)), lineWidth: 1)
-        }
-    }
-
-    private static func easeOutBack(_ t: Double) -> Double {
-        guard t > 0 else { return 0 }
-        guard t < 1 else { return 1 }
-        let u = t - 1
-        return 1 + 2.7 * u * u * u + 1.7 * u * u
-    }
-
-    private static func drawTicks(_ g: Geometry, in context: inout GraphicsContext) {
-        let w = g.ringWidth
-        for i in 0..<36 {
-            let angle = Double(i) / 36 * DialMath.tau
-            let major = i % 3 == 0
-            var tick = Path()
-            tick.move(to: g.point(angle, g.radius - w))
-            tick.addLine(to: g.point(angle, g.radius - w * (major ? 1.6 : 1.3)))
-            context.stroke(
-                tick,
-                with: .color(major ? Color(hex: 0xD2DCF0, opacity: 0.75) : Color(hex: 0xA0AFCD, opacity: 0.35)),
-                style: StrokeStyle(lineWidth: major ? 2.5 : 1.5, lineCap: .round)
-            )
-        }
+        layer.addFilter(.shadow(color: .black.opacity(0.7), radius: 4))
+        layer.draw(hand, in: CGRect(x: p.x - side / 2, y: p.y - side / 2, width: side, height: side))
     }
 
     // MARK: - Balls
@@ -397,8 +384,8 @@ enum DialRenderer {
         let unit = DialMath.dialPoint(frame.needleAngle)
         let ux = CGFloat(unit.x), uy = CGFloat(unit.y)
         let px = -uy, py = ux
-        let length = r - g.ballRadius * 0.2
-        let width = r * 0.036
+        let length = r * 0.9
+        let width = r * 0.05
         let tip = CGPoint(x: c.x + ux * length, y: c.y + uy * length)
 
         var glow = context
@@ -418,8 +405,9 @@ enum DialRenderer {
             layer.addFilter(.shadow(color: tint, radius: r * 0.065))
             var body = Path()
             body.move(to: CGPoint(x: c.x + px * width, y: c.y + py * width))
-            body.addLine(to: CGPoint(x: tip.x + px * 1.3, y: tip.y + py * 1.3))
-            body.addLine(to: CGPoint(x: tip.x - px * 1.3, y: tip.y - py * 1.3))
+            body.addLine(to: CGPoint(x: tip.x + px * r * 0.016, y: tip.y + py * r * 0.016))
+            body.addLine(to: CGPoint(x: tip.x + ux * r * 0.024, y: tip.y + uy * r * 0.024))
+            body.addLine(to: CGPoint(x: tip.x - px * r * 0.016, y: tip.y - py * r * 0.016))
             body.addLine(to: CGPoint(x: c.x - px * width, y: c.y - py * width))
             body.closeSubpath()
             layer.fill(body, with: .linearGradient(Gradient(colors: [tint, .white]), startPoint: c, endPoint: tip))
@@ -430,41 +418,20 @@ enum DialRenderer {
         spine.addLine(to: tip)
         context.stroke(spine, with: .color(.white.opacity(0.85)), lineWidth: max(1, width * 0.3))
 
-        let hub = r * 0.13
-        context.stroke(
-            circle(c, hub),
-            with: .linearGradient(
-                gradient([(0xE8EEF8, 0), (0x5D6880, 0.5), (0xC2CAD8, 1)]),
-                startPoint: CGPoint(x: c.x, y: c.y - hub),
-                endPoint: CGPoint(x: c.x, y: c.y + hub)
-            ),
-            lineWidth: hub * 0.38
-        )
-        context.fill(circle(c, hub * 0.8), with: .color(Color(hex: 0x050A18)))
+        // Chrome hub; it glows gold while the lock is open.
+        let hub = r * 0.125
+        let hubGlow = frame.lockOpen > 0 ? Palette.gold : Color(hex: frame.theme.neonRight)
+        let metal = frame.theme.metal
+        let stops = metal.enumerated().map { i, hex in (hex, Double(i) / Double(max(1, metal.count - 1))) }
         context.drawLayer { layer in
-            layer.addFilter(.shadow(color: tint, radius: r * 0.035))
-            layer.stroke(circle(c, hub * 0.82), with: .color(tint), lineWidth: 2)
+            layer.addFilter(.shadow(color: hubGlow, radius: r * 0.08 * (1 + frame.lockOpen)))
+            layer.fill(
+                circle(c, hub),
+                with: .linearGradient(gradient(stops), startPoint: CGPoint(x: c.x - hub, y: c.y - hub), endPoint: CGPoint(x: c.x + hub, y: c.y + hub))
+            )
         }
-        drawKeyhole(open: frame.lockOpen, center: c, hub: hub, in: &context)
-    }
-
-    /// Keyhole in the hub; it lights up gold as the lock opens.
-    private static func drawKeyhole(open: Double, center c: CGPoint, hub: CGFloat, in context: inout GraphicsContext) {
-        var hole = Path()
-        hole.addEllipse(in: CGRect(x: c.x - hub * 0.2, y: c.y - hub * 0.38, width: hub * 0.4, height: hub * 0.4))
-        hole.move(to: CGPoint(x: c.x - hub * 0.1, y: c.y - hub * 0.05))
-        hole.addLine(to: CGPoint(x: c.x + hub * 0.1, y: c.y - hub * 0.05))
-        hole.addLine(to: CGPoint(x: c.x + hub * 0.17, y: c.y + hub * 0.42))
-        hole.addLine(to: CGPoint(x: c.x - hub * 0.17, y: c.y + hub * 0.42))
-        hole.closeSubpath()
-        context.fill(hole, with: .color(Color(hex: 0x5A6A8E, opacity: 0.55)))
-        if open > 0 {
-            context.drawLayer { layer in
-                layer.opacity = min(1, open * 1.5)
-                layer.addFilter(.shadow(color: Palette.gold, radius: hub * 0.5))
-                layer.fill(hole, with: .color(Palette.gold))
-            }
-        }
+        context.fill(circle(c, hub * 0.62), with: .color(Color(hex: 0x050A18)))
+        context.stroke(circle(c, hub * 0.56), with: .color(hubGlow.opacity(0.4 + 0.6 * frame.lockOpen)), lineWidth: max(1.5, r * 0.012))
     }
 
     // MARK: - Effects

@@ -16,7 +16,8 @@ struct MenuControls: View {
             HStack(spacing: Spacing.m) {
                 RoundIconButton(
                     systemImage: model.progress.soundOn ? "speaker.wave.2.fill" : "speaker.slash.fill",
-                    label: model.progress.soundOn ? Text("Sesi kapat") : Text("Sesi aç")
+                    label: model.progress.soundOn ? Text("Sesi kapat") : Text("Sesi aç"),
+                    size: 64
                 ) {
                     model.toggleSound()
                 }
@@ -26,8 +27,8 @@ struct MenuControls: View {
                 } label: {
                     HStack(spacing: Spacing.m) {
                         Image(systemName: "play.fill")
-                            .font(.title2)
-                        VStack(spacing: 0) {
+                            .font(.system(size: 30))
+                        VStack(alignment: .leading, spacing: 0) {
                             Text("BAŞLA")
                                 .font(.display(.largeTitle))
                             if model.progress.level > 1 {
@@ -41,7 +42,7 @@ struct MenuControls: View {
                 .buttonStyle(StartButtonStyle())
                 .modifier(PulsingGlow())
 
-                RoundIconButton(systemImage: "trophy.fill", label: Text("Rekorlar")) {
+                RoundIconButton(systemImage: "trophy.fill", label: Text("Rekorlar"), size: 64) {
                     model.openSheet(.records)
                 }
             }
@@ -146,23 +147,27 @@ private struct TutorialCard: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .padding(.horizontal, Spacing.xs)
         .padding(.vertical, Spacing.s)
-        .background(RoundedRectangle(cornerRadius: 10).fill(Color(hex: 0x060A18, opacity: 0.88)))
-        .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color(hex: 0x34446E), lineWidth: 2))
+        .background(ChamferedRectangle(cut: 9).fill(LinearGradient(colors: [Color(hex: 0x0B1430), Color(hex: 0x050A1A)], startPoint: .top, endPoint: .bottom)))
+        .overlay(ChamferedRectangle(cut: 9).strokeBorder(Palette.panelBorder, lineWidth: 1.5))
+        .shadow(color: Palette.blue.opacity(0.35), radius: 6)
     }
 }
 
 private struct Chevron: View {
     var body: some View {
         Text(verbatim: "›")
-            .font(.display(.title2))
-            .foregroundStyle(Palette.gold)
+            .font(.display(.title))
+            .foregroundStyle(Color(hex: 0xFFC83A))
+            .shadow(color: Color(hex: 0xFFB400), radius: 5)
             .accessibilityHidden(true)
     }
 }
 
+/// Glossy blue round button.
 struct RoundIconButton: View {
     let systemImage: String
     let label: Text
+    var size: CGFloat = 50
     let action: @MainActor () -> Void
 
     var body: some View {
@@ -170,14 +175,30 @@ struct RoundIconButton: View {
             action()
         } label: {
             Image(systemName: systemImage)
-                .font(.title3.weight(.bold))
+                .font(.system(size: size * 0.4, weight: .bold))
                 .foregroundStyle(.white)
-                .frame(width: 48, height: 48)
+                .shadow(color: .black.opacity(0.5), radius: 1, y: 1)
+                .frame(width: size, height: size)
                 .background(
-                    Circle().fill(RadialGradient(colors: [Color(hex: 0x2B3D70), Color(hex: 0x0A1230)], center: UnitPoint(x: 0.35, y: 0.3), startRadius: 0, endRadius: 30))
+                    Circle().fill(
+                        RadialGradient(
+                            colors: [Color(hex: 0x4E8BFF), Color(hex: 0x1A47C0), Color(hex: 0x081A52)],
+                            center: UnitPoint(x: 0.5, y: 0.28),
+                            startRadius: 0,
+                            endRadius: size * 0.62
+                        )
+                    )
                 )
-                .overlay(Circle().stroke(Color(hex: 0x6582C4), lineWidth: 2))
-                .shadow(color: Color(hex: 0x3C82FF).opacity(0.55), radius: 7)
+                .overlay(
+                    // Top gloss.
+                    Ellipse()
+                        .fill(LinearGradient(colors: [.white.opacity(0.4), .clear], startPoint: .top, endPoint: .bottom))
+                        .frame(width: size * 0.7, height: size * 0.36)
+                        .offset(y: -size * 0.24)
+                        .allowsHitTesting(false)
+                )
+                .overlay(Circle().strokeBorder(Color(hex: 0xA8CBFF), lineWidth: 2.5))
+                .shadow(color: Color(hex: 0x3D8BFF).opacity(0.7), radius: 8)
         }
         .buttonStyle(PressScaleButtonStyle())
         .accessibilityLabel(label)
@@ -194,11 +215,21 @@ struct PressScaleButtonStyle: ButtonStyle {
 struct StartButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .foregroundStyle(Palette.goldInk)
-            .frame(maxWidth: 310, minHeight: 66)
+            .foregroundStyle(Color(hex: 0x3A1C00))
+            .frame(maxWidth: 310, minHeight: 72)
             .frame(maxWidth: .infinity)
-            .background(Capsule().fill(Palette.goldButton))
-            .overlay(Capsule().stroke(Color(hex: 0xFFEAA6), lineWidth: 3))
+            .background(Capsule().fill(LinearGradient(colors: [Color(hex: 0xFFF27E), Color(hex: 0xFFC81E), Color(hex: 0xFF9800)], startPoint: .top, endPoint: .bottom)))
+            .overlay(
+                // Glossy top band and darker bottom lip.
+                Capsule()
+                    .fill(LinearGradient(colors: [.white.opacity(0.45), .clear], startPoint: .top, endPoint: .center))
+                    .padding(.horizontal, 14)
+                    .padding(.top, 4)
+                    .padding(.bottom, 30)
+                    .allowsHitTesting(false)
+            )
+            .overlay(Capsule().strokeBorder(Color(hex: 0xFFF0A8), lineWidth: 3))
+            .background(Capsule().stroke(Color(hex: 0x7A3A00, opacity: 0.7), lineWidth: 8))
             .scaleEffect(configuration.isPressed ? 0.96 : 1)
     }
 }

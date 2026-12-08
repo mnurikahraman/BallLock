@@ -30,8 +30,8 @@ struct VaultTheme: Equatable, Sendable {
             backgroundTop: 0x0C1838, backgroundMid: 0x060B1C, background: 0x03050C,
             neonLeft: 0xFF3A24, neonRight: 0x1F8DFF,
             face: (0x0E1C44, 0x060C22, 0x02040C),
-            metal: [0xE4EBF6, 0x6C778C, 0xC6CFDD, 0x4A5366, 0xB3BDCD],
-            needle: 0x38E1FF
+            metal: [0xF4F7FC, 0x6C778C, 0xD8DEE8, 0x3E4656, 0xBAC3D2],
+            needle: 0x3B8CFF
         ),
         VaultTheme(
             index: 1, name: String(localized: "ZÜMRÜT"),
@@ -68,7 +68,8 @@ struct VaultTheme: Equatable, Sendable {
     ]
 }
 
-/// Full-screen background for a theme: radial ground plus neon light leaking in from the corners.
+/// Full-screen background for a theme: dark ground, neon light pooling at the sides,
+/// diagonal light beams from the corners and a scatter of embers.
 struct VaultBackground: View {
     let theme: VaultTheme
 
@@ -82,11 +83,52 @@ struct VaultBackground: View {
                 startRadius: 0,
                 endRadius: 560
             )
-            LinearGradient(colors: [left.opacity(0.4), .clear], startPoint: .topLeading, endPoint: UnitPoint(x: 0.35, y: 0.25))
-            LinearGradient(colors: [right.opacity(0.45), .clear], startPoint: .topTrailing, endPoint: UnitPoint(x: 0.65, y: 0.25))
-            LinearGradient(colors: [left.opacity(0.3), .clear], startPoint: .bottomLeading, endPoint: UnitPoint(x: 0.3, y: 0.8))
-            LinearGradient(colors: [right.opacity(0.35), .clear], startPoint: .bottomTrailing, endPoint: UnitPoint(x: 0.7, y: 0.8))
+            Canvas { context, size in
+                let m = max(size.width, size.height)
+                func pool(_ x: CGFloat, _ y: CGFloat, _ color: Color, _ radius: CGFloat, _ opacity: Double) {
+                    context.fill(
+                        Path(CGRect(origin: .zero, size: size)),
+                        with: .radialGradient(Gradient(colors: [color.opacity(opacity), color.opacity(0)]), center: CGPoint(x: x, y: y), startRadius: 0, endRadius: radius)
+                    )
+                }
+                pool(0, size.height * 0.18, left, m * 0.45, 0.4)
+                pool(0, size.height * 0.86, left, m * 0.4, 0.27)
+                pool(size.width, size.height * 0.18, right, m * 0.45, 0.4)
+                pool(size.width, size.height * 0.86, right, m * 0.4, 0.27)
+
+                var beams = context
+                beams.blendMode = .plusLighter
+                let d = CGFloat(0.5.squareRoot())
+                let corners: [(CGPoint, CGFloat, CGFloat, Color)] = [
+                    (.zero, d, d, left), (CGPoint(x: 0, y: size.height), d, -d, left),
+                    (CGPoint(x: size.width, y: 0), -d, d, right), (CGPoint(x: size.width, y: size.height), -d, -d, right),
+                ]
+                for (origin, dx, dy, color) in corners {
+                    for i in 0..<6 {
+                        let offset = (CGFloat(i) - 1.5) * m * 0.045 + CGFloat(i % 2) * m * 0.012
+                        let length = m * (0.28 + 0.1 * CGFloat((i * 7) % 3))
+                        let start = CGPoint(x: origin.x - dy * offset, y: origin.y + dx * offset)
+                        let end = CGPoint(x: start.x + dx * length, y: start.y + dy * length)
+                        var beam = Path()
+                        beam.move(to: start)
+                        beam.addLine(to: end)
+                        beams.stroke(
+                            beam,
+                            with: .linearGradient(Gradient(colors: [color.opacity(0.75), color.opacity(0)]), startPoint: start, endPoint: end),
+                            lineWidth: i % 3 == 0 ? 3.5 : 1.6
+                        )
+                    }
+                }
+                // Embers: fixed pseudo-random dots.
+                for i in 0..<30 {
+                    let x = CGFloat((i * 7919) % 1000) / 1000 * size.width
+                    let y = CGFloat((i * 104_729) % 1000) / 1000 * size.height
+                    let r = 0.8 + CGFloat(i % 4) * 0.5
+                    beams.fill(Path(ellipseIn: CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2)), with: .color(Color(hex: 0xFFA040, opacity: 0.55)))
+                }
+            }
         }
         .ignoresSafeArea()
+        .accessibilityHidden(true)
     }
 }

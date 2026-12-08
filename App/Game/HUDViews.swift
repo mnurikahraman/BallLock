@@ -7,15 +7,23 @@ struct HUDView: View {
     var body: some View {
         let hud = model.hud
         VStack(spacing: Spacing.s) {
-            HStack(spacing: Spacing.s) {
-                StatPanel(title: "TOP", value: "\(hud.ballsLeft)", glow: Color(hex: model.theme.neonLeft))
+            HStack(spacing: Spacing.m) {
+                StatPanel(title: "TOP", value: "\(hud.ballsLeft)", icon: .orb)
                 LevelBadge(title: hud.isDaily ? "GÜNLÜK" : "LEVEL", level: hud.level)
                 StatPanel(
                     title: hud.isDaily ? "BUGÜN EN İYİ" : "REKOR",
                     value: hud.highScore.formatted(),
-                    glow: Color(hex: model.theme.neonRight),
-                    valueColor: Palette.gold
+                    valueColor: Palette.gold,
+                    icon: .crown
                 )
+            }
+            .background {
+                // Connector bar behind the three panels.
+                Capsule()
+                    .fill(LinearGradient(colors: [Color(hex: 0x4F8DFF), Color(hex: 0x9CC8FF), Color(hex: 0x4F8DFF)], startPoint: .leading, endPoint: .trailing))
+                    .frame(height: 5)
+                    .padding(.horizontal, 40)
+                    .shadow(color: Palette.blue, radius: 5)
             }
             HStack {
                 if model.screen == .game {
@@ -38,38 +46,56 @@ struct HUDView: View {
 }
 
 struct StatPanel: View {
+    enum Icon { case orb, crown }
+
     let title: LocalizedStringKey
     let value: String
-    var glow: Color = Palette.blue
     var valueColor: Color = Palette.ink
     var highlighted = false
+    var icon: Icon?
 
     var body: some View {
-        VStack(spacing: 2) {
-            Text(title)
-                .font(.display(.caption, weight: .semibold))
-                .foregroundStyle(Palette.label)
-            Text(verbatim: value)
-                .font(.display(.title2))
-                .foregroundStyle(highlighted ? Palette.gold : valueColor)
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-                .contentTransition(.numericText())
+        HStack(spacing: Spacing.s) {
+            switch icon {
+            case .orb:
+                Circle()
+                    .fill(
+                        RadialGradient(
+                            colors: [.white, Color(hex: 0xD99BFF), Color(hex: 0x9B2CFF), Color(hex: 0x3C0878)],
+                            center: UnitPoint(x: 0.35, y: 0.3),
+                            startRadius: 0,
+                            endRadius: 18
+                        )
+                    )
+                    .frame(width: 30, height: 30)
+                    .shadow(color: Color(hex: 0xB04CFF), radius: 6)
+                    .accessibilityHidden(true)
+            case .crown:
+                Image(systemName: "crown.fill")
+                    .font(.system(size: 24))
+                    .foregroundStyle(LinearGradient(colors: [Color(hex: 0xFFF3A0), Color(hex: 0xFFC81E), Color(hex: 0xE08000)], startPoint: .top, endPoint: .bottom))
+                    .shadow(color: Color(hex: 0xFFB400).opacity(0.7), radius: 4)
+                    .accessibilityHidden(true)
+            case nil:
+                EmptyView()
+            }
+            VStack(alignment: icon == nil ? .center : .leading, spacing: 0) {
+                Text(title)
+                    .font(.display(.subheadline, weight: .semibold))
+                    .foregroundStyle(Palette.label)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                Text(verbatim: value)
+                    .font(.display(.title2))
+                    .foregroundStyle(highlighted ? Palette.gold : valueColor)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                    .contentTransition(.numericText())
+            }
         }
-        .frame(maxWidth: .infinity, minHeight: 58)
-        .background(
-            RoundedRectangle(cornerRadius: Radius.panel)
-                .fill(
-                    highlighted
-                        ? LinearGradient(colors: [Color(hex: 0x3A1408), Color(hex: 0x160A06)], startPoint: .top, endPoint: .bottom)
-                        : LinearGradient(colors: [Palette.panel, Palette.panelDeep], startPoint: .top, endPoint: .bottom)
-                )
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: Radius.panel)
-                .stroke(highlighted ? Palette.gold : Palette.panelEdge, lineWidth: 2)
-        )
-        .shadow(color: (highlighted ? Color.orange : glow).opacity(highlighted ? 0.7 : 0.35), radius: highlighted ? 11 : 8)
+        .padding(.horizontal, Spacing.s)
+        .frame(maxWidth: .infinity, minHeight: 60)
+        .hudPanel(glow: highlighted ? .orange : Palette.blue)
         .accessibilityElement(children: .combine)
     }
 }
@@ -81,8 +107,8 @@ struct LevelBadge: View {
     var body: some View {
         VStack(spacing: 0) {
             Text(title)
-                .font(.display(.caption, weight: .semibold))
-                .foregroundStyle(Palette.label)
+                .font(.display(.title3))
+                .foregroundStyle(.white)
             Text(verbatim: "\(level)")
                 .font(.display(.largeTitle))
                 .foregroundStyle(
@@ -91,10 +117,9 @@ struct LevelBadge: View {
                 .shadow(color: Color(hex: 0xFFBE00).opacity(0.55), radius: 6)
                 .contentTransition(.numericText())
         }
-        .frame(minWidth: 88, minHeight: 72)
+        .frame(minWidth: 96, minHeight: 86)
         .padding(.horizontal, Spacing.s)
-        .background(RoundedRectangle(cornerRadius: Radius.panel).fill(Palette.panelDeep))
-        .overlay(RoundedRectangle(cornerRadius: Radius.panel).stroke(Palette.panelEdge, lineWidth: 2))
+        .hudPanel(cut: 14)
         .accessibilityElement(children: .combine)
     }
 }
