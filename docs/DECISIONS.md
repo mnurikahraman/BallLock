@@ -91,6 +91,14 @@ Kullanıcının isteğiyle `mnurikahraman/BallLock` herkese açık yapıldı. B�
 - **Lider tablosu = Game Center** (kullanıcı seçti): ayrı kullanıcı adı/şifre, sunucu ya da kişisel veri tutulmuyor. Kullanıcı adı Game Center takma adıdır. Kendi sunucumuz seçeneği (gizlilik metni, isim filtresi, hile önlemi, hesap gerektirir) reddedildi. Tablo oyunun içinde kendi tasarımımızla gösteriliyor (`GKLeaderboard.loadEntries`, ilk 25). İlk açılışta bir kez "Hoş geldin" kartı çıkar.
 - Lider tabloları App Store Connect'te kurulana kadar (Apple Developer hesabı) gerçek veri gelmez. Simülatörde/Appetize'da kart "giriş yap" ya da "yüklenemedi" gösterir.
 
+## 2026-12-10 — Web sürümüne ortak lider tablosu
+
+- Web sürümünde Game Center yok. Lider tablosu, artifact'ın kendi veritabanında (`db`, koleksiyon `board`) tutuluyor. Her oyuncunun tek bir belgesi var: takma ad, rekor, en iyi level, günün skoru. Kimlik, Claude'un verdiği opak kullanıcı kimliği; e-posta ya da gerçek ad saklanmıyor.
+- Kurallar: herkes okuyabilir, herkes yalnızca kendi belgesini yazabilir (`board/{self}`), sahip hepsini düzenleyebilir/silebilir. Yalnızca görüntüleme izni olanlar tabloyu görür ama skor gönderemez.
+- Takma ad oyuncu tarafından yazılır (en çok 16 karakter, kontrol karakterleri ve `<>` atılır). İsim filtresi yok; uygunsuz kayıtları sahip silebilir.
+- Hile önlemi yok: skorlar tarayıcıdan geliyor. Arkadaşlar arası test için kabul edildi; iOS sürümünde Game Center kalıyor.
+- Sayfa claude.ai dışında açılırsa (yerel dosya) ortak tablo yerine "yalnızca Claude'da çalışır" notu ve kendi rekorların gösterilir.
+
 ## Açık sorular (kullanıcı karar verecek)
 
 1. ~~En düşük iOS sürümü~~ → iOS 17 (karar verildi).
