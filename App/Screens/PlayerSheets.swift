@@ -108,7 +108,7 @@ private struct LevelTile: View {
         .buttonStyle(PressScaleButtonStyle())
         .disabled(!unlocked)
         .accessibilityLabel(unlocked ? Text("Level \(level), \(stars) yıldız") : Text("Level \(level), kilitli"))
- 
+    }
 
     private func border(current: Bool, boss: Bool) -> AnyShapeStyle {
         if current { return AnyShapeStyle(Palette.gold) }
