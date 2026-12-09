@@ -83,7 +83,7 @@ HUD panelleri köşeleri kesik ve mavi kenarlı.
 
 `web/index.html`: oyunun tek dosyalık tarayıcı sürümü (2026-12-07). Amaç, Mac ya da hesap gerektirmeden oyunun hissini denemek. Kurallar `BallLockCore`'dan elle aktarıldı (LevelConfig, bölüm üretimi, özel toplar, boss desenleri, çember dönüşü, isabet/ıska/geçiş, puan, kombo, yıldız). Kilit görünümü, açılma animasyonu, kasa temaları, günlük kilit, seri, rekorlar ve devam hakkı da var.
 
-Farklar: reklam ve satın alma yok (devam hakkı ücretsiz), Game Center yok, ilerleme yalnızca o tarayıcıda saklanır. Günlük kilidin dizilişi iOS sürümüyle aynı değil (rastgele sayı üreteci farklı). Sesler basit WebAudio tonlarıdır.
+Bölüm listesi web sürümünde de var (en iyi yıldızlar o tarayıcıda saklanır). Farklar: reklam ve satın alma yok (devam hakkı ücretsiz), Game Center ve lider tablosu yok, ilerleme yalnızca o tarayıcıda saklanır. Günlük kilidin dizilişi iOS sürümüyle aynı değil (rastgele sayı üreteci farklı). Sesler basit WebAudio tonlarıdır.
 
 Test: adresin sonuna `#auto` (ya da `#auto-15`, `#auto-daily`) eklenirse oyun kendi kendine oynar. Kuralların asıl kaynağı Swift çekirdeğidir; web sürümü testli değildir.
 
