@@ -11,7 +11,15 @@ struct MenuControls: View {
                 Color.clear.frame(height: 0)
             }
 
-            DailyButton(model: model)
+            HStack(spacing: Spacing.s) {
+                DailyButton(model: model)
+                MenuChip(systemImage: "square.grid.3x3.fill", label: Text("Bölümler")) {
+                    model.openSheet(.levels)
+                }
+                MenuChip(systemImage: "list.number", label: Text("Lider tablosu")) {
+                    model.openLeaderboard()
+                }
+            }
 
             HStack(spacing: Spacing.m) {
                 RoundIconButton(
@@ -61,6 +69,29 @@ struct MenuControls: View {
         }
         .fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// Small capsule button beside the daily lock (level list, leaderboard).
+private struct MenuChip: View {
+    let systemImage: String
+    let label: Text
+    let action: @MainActor () -> Void
+
+    var body: some View {
+        Button {
+            action()
+        } label: {
+            Image(systemName: systemImage)
+                .font(.system(size: 20, weight: .bold))
+                .foregroundStyle(Palette.cyan)
+                .frame(width: 52, height: 52)
+                .background(Circle().fill(Color(hex: 0x060A18, opacity: 0.88)))
+                .overlay(Circle().stroke(Palette.cyan.opacity(0.7), lineWidth: 2))
+                .shadow(color: Palette.cyan.opacity(0.35), radius: 8)
+        }
+        .buttonStyle(PressScaleButtonStyle())
+        .accessibilityLabel(label)
     }
 }
 
@@ -120,7 +151,7 @@ private struct DailyButton: View {
                     .accessibilityLabel(Text("Seri: \(streak) gün"))
                 }
             }
-            .padding(.horizontal, Spacing.l)
+            .padding(.horizontal, Spacing.m)
             .frame(maxWidth: .infinity, minHeight: 52)
             .background(Capsule().fill(Color(hex: 0x060A18, opacity: 0.88)))
             .overlay(Capsule().stroke(Palette.cyan.opacity(0.7), lineWidth: 2))

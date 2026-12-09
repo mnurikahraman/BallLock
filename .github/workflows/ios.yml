@@ -177,6 +177,9 @@ jobs:
           shot 13-gameover 2 -scene over
           shot 14-records 2 -scene records
           shot 15-settings 2 -scene settings
+          shot 16-levels 2 -scene levels
+          shot 17-leaderboard 2 -scene leaderboard
+          shot 18-welcome 2 -scene welcome
           # A burst through level 1 autoplay to catch the padlock opening.
           xcrun simctl terminate "$UDID" com.balllock.app 2>/dev/null || true
           xcrun simctl launch "$UDID" com.balllock.app -scene unlock > /dev/null

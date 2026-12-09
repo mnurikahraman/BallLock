@@ -27,9 +27,9 @@ struct LevelConfigTests {
         #expect(isClose(c.speed, 1.4))
         #expect(c.speedRampPerHit == 0)
         #expect(isClose(c.maxSpeed, 1.68))
-        #expect(isClose(c.hitWindow, 0.14))
-        #expect(isClose(c.perfectWindow, 0.0448))
-        #expect(isClose(c.minGap, 0.44))
+        #expect(isClose(c.hitWindow, 0.182))
+        #expect(isClose(c.perfectWindow, 0.05824))
+        #expect(isClose(c.minGap, 0.524))
         #expect(c.ballCount == 4)
     }
 
@@ -38,16 +38,16 @@ struct LevelConfigTests {
         #expect(isClose(c.speed, 1.7))
         #expect(isClose(c.speedRampPerHit, 0.01))
         #expect(isClose(c.maxSpeed, 2.04))
-        #expect(isClose(c.hitWindow, 0.15725))
-        #expect(isClose(c.minGap, 0.4745))
+        #expect(isClose(c.hitWindow, 0.204425))
+        #expect(isClose(c.minGap, 0.56885))
         #expect(c.ballCount == 6)
     }
 
     @Test func levelNineHasNineBalls() {
         let c = LevelConfig(level: 9)
         #expect(isClose(c.speed, 2.2))
-        #expect(isClose(c.hitWindow, 0.078 * 2.1))
-        #expect(isClose(c.minGap, 2.64 * 0.22))
+        #expect(isClose(c.hitWindow, 0.078 * 2.8))
+        #expect(isClose(c.minGap, 0.078 * 5.6 + 0.16))
         #expect(c.ballCount == 9)
     }
 
@@ -56,8 +56,8 @@ struct LevelConfigTests {
         #expect(isClose(c.speed, 3.0))
         #expect(isClose(c.speedRampPerHit, 0.035))
         #expect(isClose(c.maxSpeed, 3.4))
-        #expect(isClose(c.hitWindow, 0.1638))
-        #expect(isClose(c.perfectWindow, 0.052416))
+        #expect(isClose(c.hitWindow, 0.2184))
+        #expect(isClose(c.perfectWindow, 0.069888))
         #expect(isClose(c.minGap, 0.748))
         #expect(c.ballCount == 7)
     }

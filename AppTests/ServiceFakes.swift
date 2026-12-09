@@ -46,8 +46,22 @@ final class FakePurchases: PurchaseServing {
 final class FakeLeaderboards: LeaderboardServing {
     private(set) var authenticated = 0
     private(set) var submitted: [(Int, Leaderboard)] = []
+    var playerName: String?
+    var page: LeaderboardPage?
+    private var onChange: (@MainActor (String?) -> Void)?
 
-    func authenticate() { authenticated += 1 }
+    func authenticate(onChange: @escaping @MainActor (String?) -> Void) {
+        authenticated += 1
+        self.onChange = onChange
+    }
+
+    /// Simulates Game Center finishing sign-in.
+    func signIn(as name: String?) {
+        playerName = name
+        onChange?(name)
+    }
+
     func submit(_ score: Int, to board: Leaderboard) { submitted.append((score, board)) }
+    func loadTop(_ board: Leaderboard, count: Int) async -> LeaderboardPage? { playerName == nil ? nil : page }
     func showLeaderboards() {}
 }

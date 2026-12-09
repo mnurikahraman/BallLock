@@ -13,7 +13,7 @@
 |---|---|
 | Hız | `min(1.4 + 0.1·(L−1), 3.0)` rad/s |
 | Bölüm içi hızlanma | L ≥ 4: `min(0.01 + 0.004·(L−4), 0.035)` / isabet; üst sınır `min(hız·1.2, 3.4)` |
-| Zamanlama yarı-aralığı | `max(0.06, 0.1 − 0.0025·(L−1))` s → açıya çevrilir, `[1.05·topAçısı, 2.1·topAçısı]` aralığına sıkıştırılır |
+| Zamanlama yarı-aralığı | `max(0.08, 0.13 − 0.00325·(L−1))` s → açıya çevrilir, `[1.05·topAçısı, 2.8·topAçısı]` aralığına sıkıştırılır (2026-12-09'da yaklaşık %30 genişletildi) |
 | Mükemmel | `max(win·0.32, 0.022)` rad |
 | Top sayısı | L ≤ 3: L+3; sonra `min(9, 6 + ⌊(L−3)/2⌋)`; aralık kısıtıyla sınırlanır |
 | Level 1 | 4 top, eşit aralıklı (0°, 90°, 180°, 270°) |
@@ -27,10 +27,10 @@ Bu tablo `BallLockCore` testlerinde sabitlenir.
 
 ## 3. Ekranlar
 
-1. **Açılış (splash):** logo + dönen kadran.
-2. **Menü:** kendi kendine oynayan demo kadran, 3 adımlık "nasıl oynanır" kartları, BAŞLA (kalınan level), ses, rekorlar, ayarlar.
+1. **Açılış (splash):** logo + dönen kadran. İlk açılışta **Hoş geldin** kartı: Game Center takma adı gösterilir (yoksa "Game Center ile giriş"); giriş yapmadan da oynanır.
+2. **Menü:** kendi kendine oynayan demo kadran, 3 adımlık "nasıl oynanır" kartları, günlük kilit, **Bölümler** ve **Lider tablosu** düğmeleri, BAŞLA (kalınan level), ses, rekorlar, ayarlar.
 3. **Oyun:** üstte HUD (kalan top, level, en yüksek skor), canlar, duraklat; ortada kadran; altta skor ve kombo.
-4. **Pencereler:** Duraklatıldı · Bölüm tamamlandı (yıldız, istatistik) · Oyun bitti (yeni rekor rozeti) · Ayarlar (ses, titreşim, ilerlemeyi sıfırla) · Rekorlar.
+4. **Pencereler:** Duraklatıldı · Bölüm tamamlandı (yıldız, istatistik) · Oyun bitti (yeni rekor rozeti) · Ayarlar (ses, titreşim, ilerlemeyi sıfırla) · Rekorlar · **Bölümler** (10'arlı bölümler; ulaşılan her level en iyi yıldızıyla seçilip yeniden oynanır, sonraki bölüm kilitli görünür) · **Lider tablosu** (Game Center'dan ilk 25 + oyuncunun kendi sırası; Skor / Level / Günlük sekmeleri, oyunun kendi tasarımıyla).
 5. Uygulama arka plana geçince oyun otomatik duraklar.
 
 ## 4. Özgünlük (Aşama 4, kullanıcı hepsini seçti)
@@ -64,7 +64,7 @@ HUD panelleri köşeleri kesik ve mavi kenarlı.
 
 **Kasa temaları** (`VaultTheme`). Her 10 level bir bölümdür (`LevelConfig.chapter`) ve kendi renk paleti vardır: Gece Mavisi, Zümrüt, Ametist, Kor, Altın Kasa. Yeni bölüme geçerken "YENİ KASA: …" rozeti çıkar ve arka plan yumuşak geçişle değişir.
 
-**Günlük kilit** (`DailyLock`). Herkese aynı tohumla üretilen günlük bölümdür: level 6–12 arası, dönen çember. Yerel takvim gününe göre değişir. Tekrar oynanabilir; günün en iyi skoru ve yıldızı saklanır. Kilit açılan ardışık günler **seri** olur. Game Center liderlik tablosu Aşama 5'te eklenecek.
+**Günlük kilit** (`DailyLock`). Herkese aynı tohumla üretilen günlük bölümdür: level 6–12 arası, dönen çember. Yerel takvim gününe göre değişir. Tekrar oynanabilir; günün en iyi skoru ve yıldızı saklanır. Kilit açılan ardışık günler **seri** olur. Skoru Game Center'ın günlük tablosuna gider.
 
 **Sürükleyicilik.** Kombo 6'dan sonra "ateş" modu başlar: halonun etrafında altın bir nabız atar, ibre altına döner. Yeni türler için sesler eklendi (kilit kapanma ve açılma, altın, buz, çatlama, bomba). Bomba patlaması büyük ve kırmızıdır.
 

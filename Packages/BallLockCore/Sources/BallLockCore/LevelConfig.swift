@@ -31,8 +31,8 @@ public struct LevelConfig: Equatable, Sendable {
         speed = min(1.4 + 0.1 * (l - 1), 3.0)
         speedRampPerHit = level >= 4 ? min(0.01 + 0.004 * (l - 4), 0.035) : 0
         maxSpeed = min(speed * 1.2, 3.4)
-        let halfTime = max(0.06, 0.1 - 0.0025 * (l - 1))
-        hitWindow = max(ball * 1.05, min(speed * halfTime, ball * 2.1))
+        let halfTime = max(0.08, 0.13 - 0.00325 * (l - 1))
+        hitWindow = max(ball * 1.05, min(speed * halfTime, ball * 2.8))
         perfectWindow = max(hitWindow * 0.32, 0.022)
         minGap = max(2 * hitWindow + 0.16, maxSpeed * 0.22)
 

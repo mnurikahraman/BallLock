@@ -26,6 +26,7 @@ struct GameModelTests {
         let store = ProgressStore(defaults: defaults)
         var progress = PlayerProgress()
         progress.level = level
+        progress.welcomeSeen = true
         configure(&progress)
         store.save(progress)
         let clock = FakeClock()
@@ -387,6 +388,54 @@ struct GameModelTests {
         #expect(h.leaderboards.submitted.contains { $0.1 == .highScore && $0.0 == h.model.progress.highScore })
         #expect(h.leaderboards.submitted.contains { $0.1 == .bestLevel && $0.0 == h.model.progress.bestLevel })
         #expect(!h.leaderboards.submitted.contains { $0.1 == .daily })
+        #expect(h.model.progress.stars(for: 2) == 3)
+    }
+
+    // MARK: - Level list, welcome, leaderboard
+
+    @Test func levelListStartsOnlyReachedLevels() {
+        let h = makeHarness(level: 6) { $0.bestLevel = 6 }
+        h.model.finishSplash()
+        h.model.openSheet(.levels)
+        h.model.playLevel(7)
+        #expect(h.model.screen == .menu && h.model.sheet == .levels)
+        h.model.playLevel(3)
+        #expect(h.model.screen == .game && h.model.sheet == nil)
+        #expect(h.model.session.level == 3 && h.model.progress.level == 3 && h.model.progress.bestLevel == 6)
+    }
+
+    @Test func welcomeShowsOnceOnFirstLaunch() {
+        let h = makeHarness { $0.welcomeSeen = false }
+        h.model.finishSplash()
+        #expect(h.model.sheet == .welcome)
+        h.model.closeWelcome()
+        #expect(h.model.sheet == nil)
+        let again = GameModel(
+            store: h.store, sound: MutedSound(), ads: FakeAds(), purchases: FakePurchases(),
+            leaderboards: FakeLeaderboards(), clock: { 0 }
+        )
+        again.finishSplash()
+        #expect(again.sheet == nil)
+    }
+
+    @Test func leaderboardAsksToSignInThenLoadsRows() async {
+        let h = makeHarness()
+        h.model.finishSplash()
+        await h.model.startServices()
+        h.model.openLeaderboard()
+        #expect(h.model.leaderboardState == .signedOut)
+
+        let rows = [LeaderboardRow(rank: 1, name: "Ada", score: 900, isLocalPlayer: true)]
+        h.leaderboards.page = LeaderboardPage(rows: rows, localPlayer: rows[0])
+        h.leaderboards.signIn(as: "Ada")
+        #expect(h.model.playerName == "Ada")
+        for _ in 0..<20 where h.model.leaderboardState == .loading { await Task.yield() }
+        #expect(h.model.leaderboardState == .loaded(LeaderboardPage(rows: rows, localPlayer: rows[0])))
+
+        h.leaderboards.page = nil
+        h.model.selectLeaderboard(.daily)
+        for _ in 0..<20 where h.model.leaderboardState == .loading { await Task.yield() }
+        #expect(h.model.leaderboardBoard == .daily && h.model.leaderboardState == .unavailable)
     }
 
     // MARK: - Settings

@@ -46,6 +46,23 @@ struct PlayerProgressTests {
         #expect(p.level == 2 && p.bestLevel == 4)
     }
 
+    @Test func levelStarsKeepTheBestAndUnlockUpToBestLevel() {
+        var p = PlayerProgress()
+        p.levelCleared(1, stars: 2)
+        p.levelCleared(1, stars: 1)
+        p.levelCleared(2, stars: 3)
+        #expect(p.stars(for: 1) == 2 && p.stars(for: 2) == 3 && p.stars(for: 3) == 0)
+        #expect(p.isUnlocked(3) && !p.isUnlocked(4) && !p.isUnlocked(0))
+    }
+
+    @Test func resetKeepsTheWelcomeFlag() {
+        var p = PlayerProgress()
+        p.welcomeSeen = true
+        p.levelCleared(4, stars: 3)
+        p.resetProgress()
+        #expect(p.welcomeSeen && p.levelStars.isEmpty && p.bestLevel == 1)
+    }
+
     @Test func recordOnlyReportsHigherScores() {
         var p = PlayerProgress()
         let first = p.record(score: 500, maxCombo: 3)
@@ -69,7 +86,8 @@ struct PlayerProgressTests {
     @Test func roundTripsThroughJSON() throws {
         var p = PlayerProgress()
         p.highScore = 1234
-        p.levelCleared(5)
+        p.levelCleared(5, stars: 2)
+        p.welcomeSeen = true
         p.vibrationOn = false
         let data = try JSONEncoder().encode(p)
         #expect(try JSONDecoder().decode(PlayerProgress.self, from: data) == p)

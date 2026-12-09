@@ -44,7 +44,7 @@ struct GameSessionTests {
 
     @Test func ballSlippingPastIsMissedThenALateTapToo() {
         var s = startedLevelOne()
-        let end = 10 + (Double.pi / 4 + 0.15) / s.speed
+        let end = 10 + (Double.pi / 4 + s.config.hitWindow + 0.01) / s.speed
         #expect(play(&s, from: 10, to: end) == [.miss(.passed, ball: 3)])
         #expect(s.lives == 2)
         #expect(s.tap(at: end) == [.miss(.late, ball: nil)])

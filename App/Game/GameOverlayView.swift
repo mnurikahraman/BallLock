@@ -209,10 +209,17 @@ struct SheetView: View {
                     ("Günlük seri", "\(model.progress.dailyStreak(on: model.today())) gün"),
                     ("En uzun seri", "\(model.progress.bestDailyStreak) gün"),
                 ])
-                Button {
-                    model.showLeaderboards()
-                } label: {
-                    Label("LİDER TABLOSU", systemImage: "list.number")
+                HStack(spacing: Spacing.s) {
+                    Button {
+                        model.openLeaderboard()
+                    } label: {
+                        Label("SIRALAMA", systemImage: "list.number")
+                    }
+                    Button {
+                        model.openSheet(.levels)
+                    } label: {
+                        Label("BÖLÜMLER", systemImage: "square.grid.3x3.fill")
+                    }
                 }
                 .buttonStyle(SecondaryButtonStyle())
                 Button("DEVAM ET · LEVEL \(model.progress.level)") { model.play() }
@@ -223,6 +230,13 @@ struct SheetView: View {
                 }
                 Button("KAPAT") { model.closeSheet() }
                     .buttonStyle(SecondaryButtonStyle())
+
+            case .levels:
+                LevelListContent(model: model)
+            case .leaderboard:
+                LeaderboardContent(model: model)
+            case .welcome:
+                WelcomeContent(model: model)
             }
         }
     }

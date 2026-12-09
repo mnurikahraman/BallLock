@@ -84,6 +84,13 @@ Kullanıcının isteğiyle `mnurikahraman/BallLock` herkese açık yapıldı. B�
 - Görseldeki alt **banner reklam alanı eklenmedi**: Aşama 5'te "banner yok" kararı verilmişti (oyun alanını küçültür, yanlış dokunmaya yol açar). Kullanıcı 2026-12-08'de onayladı: banner olmayacak.
 - Kapsam yalnızca görünüm: oyun kuralları, zorluk ve skor değişmedi.
 
+## 2026-12-09 — Vuruş aralığı, bölüm listesi, lider tablosu
+
+- **Vuruş aralığı yaklaşık %30 genişletildi** (kullanıcı onayladı): yarı-aralık `max(0.08, 0.13 − 0.00325·(L−1))` sn, üst sınır 2,8 top açısı. 1. levelde ±100 ms yerine ±130 ms. En hızlı levellerde ±55 ms yerine yaklaşık ±65–73 ms. Appetize'daki "zor patlıyor" şikâyetinin asıl kaynağı yayının görüntü/dokunma gecikmesi; kod dokunmayı parmağın değdiği anla ölçüyor. Web sürümü de aynı formülü kullanıyor.
+- **Bölüm listesi**: her levelin en iyi yıldızı `PlayerProgress.levelStars` içinde saklanıyor. Yalnızca ulaşılan leveller (`bestLevel`'e kadar) seçilebiliyor; ileri atlanamıyor.
+- **Lider tablosu = Game Center** (kullanıcı seçti): ayrı kullanıcı adı/şifre, sunucu ya da kişisel veri tutulmuyor. Kullanıcı adı Game Center takma adıdır. Kendi sunucumuz seçeneği (gizlilik metni, isim filtresi, hile önlemi, hesap gerektirir) reddedildi. Tablo oyunun içinde kendi tasarımımızla gösteriliyor (`GKLeaderboard.loadEntries`, ilk 25). İlk açılışta bir kez "Hoş geldin" kartı çıkar.
+- Lider tabloları App Store Connect'te kurulana kadar (Apple Developer hesabı) gerçek veri gelmez. Simülatörde/Appetize'da kart "giriş yap" ya da "yüklenemedi" gösterir.
+
 ## Açık sorular (kullanıcı karar verecek)
 
 1. ~~En düşük iOS sürümü~~ → iOS 17 (karar verildi).

@@ -17,8 +17,18 @@ public struct PlayerProgress: Codable, Equatable, Sendable {
     public var dailyStreak = 0
     public var bestDailyStreak = 0
     public var lastDailyClearDay = -1
+    /// Best stars (1–3) per cleared campaign level.
+    public var levelStars: [Int: Int] = [:]
+    /// The first-launch welcome card was shown.
+    public var welcomeSeen = false
 
     public init() {}
+
+    /// Levels the player may pick from the level list: everything up to the furthest one reached.
+    public func isUnlocked(_ level: Int) -> Bool { level >= 1 && level <= bestLevel }
+
+    /// Best stars for a campaign level, 0 when it has not been cleared.
+    public func stars(for level: Int) -> Int { levelStars[level] ?? 0 }
 
     /// Stores a daily attempt (stars 0 = failed); returns true when it beats today's best score.
     @discardableResult
@@ -51,7 +61,8 @@ public struct PlayerProgress: Codable, Equatable, Sendable {
 
     public mutating func registerPop() { totalPops += 1 }
 
-    public mutating func levelCleared(_ clearedLevel: Int) {
+    public mutating func levelCleared(_ clearedLevel: Int, stars: Int = 0) {
+        if stars > 0 { levelStars[clearedLevel] = max(self.stars(for: clearedLevel), min(stars, 3)) }
         level = clearedLevel + 1
         bestLevel = max(bestLevel, clearedLevel + 1)
     }
@@ -70,12 +81,14 @@ public struct PlayerProgress: Codable, Equatable, Sendable {
         var fresh = PlayerProgress()
         fresh.soundOn = soundOn
         fresh.vibrationOn = vibrationOn
+        fresh.welcomeSeen = welcomeSeen
         self = fresh
     }
 
     private enum CodingKeys: String, CodingKey {
         case highScore, level, bestLevel, totalPops, bestCombo, soundOn, vibrationOn
         case dailyDay, dailyBestScore, dailyBestStars, dailyStreak, bestDailyStreak, lastDailyClearDay
+        case levelStars, welcomeSeen
     }
 
     public init(from decoder: any Decoder) throws {
@@ -93,5 +106,7 @@ public struct PlayerProgress: Codable, Equatable, Sendable {
         dailyStreak = try c.decodeIfPresent(Int.self, forKey: .dailyStreak) ?? 0
         bestDailyStreak = try c.decodeIfPresent(Int.self, forKey: .bestDailyStreak) ?? 0
         lastDailyClearDay = try c.decodeIfPresent(Int.self, forKey: .lastDailyClearDay) ?? -1
+        levelStars = try c.decodeIfPresent([Int: Int].self, forKey: .levelStars) ?? [:]
+        welcomeSeen = try c.decodeIfPresent(Bool.self, forKey: .welcomeSeen) ?? false
     }
 }

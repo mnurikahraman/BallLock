@@ -18,6 +18,20 @@ enum RunMode: Equatable {
 enum MenuSheet: Equatable {
     case settings
     case records
+    /// Level list: every reached level with its best stars.
+    case levels
+    /// Game Center leaderboard drawn in the game's own style.
+    case leaderboard
+    /// First launch: Game Center nickname for the leaderboard.
+    case welcome
+}
+
+/// What the leaderboard card shows.
+enum LeaderboardState: Equatable {
+    case loading
+    case signedOut
+    case loaded(LeaderboardPage)
+    case unavailable
 }
 
 /// Numbers shown around the dial.
@@ -128,6 +142,10 @@ final class GameModel {
     private(set) var privacyOptionsRequired = false
     /// A full-screen ad is on screen or being opened; overlay buttons wait.
     private(set) var showingAd = false
+    /// Game Center nickname, nil while signed out.
+    private(set) var playerName: String?
+    private(set) var leaderboardBoard: Leaderboard = .highScore
+    private(set) var leaderboardState: LeaderboardState = .loading
     /// Continues used in this run (`AdPolicy.maxRevivesPerRun`).
     private(set) var revivesUsed = 0
     /// The last rewarded ad could not be shown (none loaded, or closed early).
@@ -205,7 +223,13 @@ final class GameModel {
     func startServices() async {
         guard !servicesStarted else { return }
         servicesStarted = true
-        leaderboards.authenticate()
+        playerName = leaderboards.playerName
+        leaderboards.authenticate { [weak self] name in
+            guard let self else { return }
+            let changed = playerName != name
+            playerName = name
+            if changed, sheet == .leaderboard { loadLeaderboard() }
+        }
         await purchases.start { [weak self] owned in self?.adsRemoved = owned }
         adsRemoved = purchases.adsRemoved
         removeAdsPrice = purchases.removeAdsPrice
@@ -244,9 +268,46 @@ final class GameModel {
         privacyOptionsRequired = ads.privacyOptionsRequired
     }
 
+    /// Opens Game Center's own leaderboard screen (or its sign-in when signed out).
     func showLeaderboards() {
         playSound(.click)
         leaderboards.showLeaderboards()
+    }
+
+    func openLeaderboard() {
+        openSheet(.leaderboard)
+        loadLeaderboard()
+    }
+
+    func selectLeaderboard(_ board: Leaderboard) {
+        guard board != leaderboardBoard else { return }
+        playSound(.click)
+        leaderboardBoard = board
+        loadLeaderboard()
+    }
+
+    static let leaderboardRows = 25
+
+    private func loadLeaderboard() {
+        let board = leaderboardBoard
+        guard playerName != nil else {
+            leaderboardState = .signedOut
+            return
+        }
+        leaderboardState = .loading
+        Task { [weak self] in
+            guard let self else { return }
+            let page = await leaderboards.loadTop(board, count: Self.leaderboardRows)
+            guard sheet == .leaderboard, leaderboardBoard == board else { return }
+            leaderboardState = page.map { .loaded($0) } ?? .unavailable
+        }
+    }
+
+    /// Welcome card: remembered so it shows once.
+    func closeWelcome() {
+        progress.welcomeSeen = true
+        store.save(progress)
+        closeSheet()
     }
 
     /// The game-over card may offer to continue this run.
@@ -329,6 +390,7 @@ final class GameModel {
         guard screen == .splash else { return }
         if progress.soundOn { sound.prepare() }
         goToMenu()
+        if !progress.welcomeSeen { sheet = .welcome }
         Task { await startServices() }
     }
 
@@ -351,6 +413,17 @@ final class GameModel {
         runMode = .campaign
         playSound(.start)
         start(level: progress.level, mode: .new)
+    }
+
+    /// A level picked from the level list (only levels already reached).
+    func playLevel(_ level: Int) {
+        guard progress.isUnlocked(level) else { return }
+        progress.level = level
+        store.save(progress)
+        sheet = nil
+        runMode = .campaign
+        playSound(.start)
+        start(level: level, mode: .new)
     }
 
     func playFromLevelOne() {
@@ -753,7 +826,7 @@ final class GameModel {
                 )
                 switch runMode {
                 case .campaign:
-                    progress.levelCleared(level)
+                    progress.levelCleared(level, stars: stars)
                     if progress.record(score: session.score, maxCombo: session.maxCombo) { newRecordThisRun = true }
                     leaderboards.submit(progress.highScore, to: .highScore)
                     leaderboards.submit(progress.bestLevel, to: .bestLevel)
@@ -826,6 +899,8 @@ final class GameModel {
         progress.bestLevel = 8
         progress.totalPops = 342
         progress.bestCombo = 11
+        progress.welcomeSeen = true
+        progress.levelStars = [1: 3, 2: 3, 3: 2, 4: 3, 5: 1, 6: 2, 7: 3]
         finishSplash()
 
         switch name {
@@ -874,6 +949,21 @@ final class GameModel {
             openSheet(.settings)
         case "records":
             openSheet(.records)
+        case "levels":
+            progress.bestLevel = 14
+            progress.levelStars.merge([8: 3, 9: 2, 10: 3, 11: 1, 12: 2, 13: 3]) { _, new in new }
+            openSheet(.levels)
+        case "welcome":
+            playerName = "KilitUstası"
+            openSheet(.welcome)
+        case "leaderboard":
+            playerName = "KilitUstası"
+            let names = ["NeonAvcı", "ŞimşekParmak", "Kasa_Kıran", "TopKralı", "İbreUstası", "GeceKuşu", "AltınAnahtar", "KilitUstası", "Hızlı_Ali", "Mavişİbre"]
+            let rows = names.enumerated().map { index, name in
+                LeaderboardRow(rank: index + 1, name: name, score: 48_200 - index * 3_150 - index * index * 90, isLocalPlayer: name == "KilitUstası")
+            }
+            openSheet(.leaderboard)
+            leaderboardState = .loaded(LeaderboardPage(rows: rows, localPlayer: rows[7]))
         default:
             break
         }
