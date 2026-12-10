@@ -123,7 +123,7 @@ struct GameOverlayView: View {
                     .font(.display(.largeTitle))
                     .foregroundStyle(Palette.miss)
                     .shadow(color: Palette.miss.opacity(0.6), radius: 10)
-                Text(summary.isDaily ? "Günlük kilit açılmadı" : "Canların tükendi")
+                (summary.isDaily ? Text("Günlük kilit açılmadı") : Text("Canların tükendi"))
                     .font(.display(.headline, weight: .medium))
                     .foregroundStyle(Palette.mute)
                 if summary.isNewRecord {
@@ -206,8 +206,8 @@ struct SheetView: View {
                     ("En iyi level", "\(model.progress.bestLevel)"),
                     ("Patlatılan top", model.progress.totalPops.formatted()),
                     ("En iyi kombo", "x\(model.progress.bestCombo)"),
-                    ("Günlük seri", "\(model.progress.dailyStreak(on: model.today())) gün"),
-                    ("En uzun seri", "\(model.progress.bestDailyStreak) gün"),
+                    ("Günlük seri", String(localized: "\(model.progress.dailyStreak(on: model.today())) gün")),
+                    ("En uzun seri", String(localized: "\(model.progress.bestDailyStreak) gün")),
                 ])
                 HStack(spacing: Spacing.s) {
                     Button {

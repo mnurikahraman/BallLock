@@ -1,0 +1,47 @@
+{
+  "sourceLanguage": "tr",
+  "strings": {
+    "NSUserTrackingUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "İzin verirsen sana daha ilgili reklamlar gösterilir. İzin vermesen de oyun aynen çalışır."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "If you allow it, you'll see ads that are more relevant to you. The game works the same either way."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wenn du es erlaubst, siehst du passendere Werbung. Das Spiel funktioniert in jedem Fall gleich."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si lo permites, verás anuncios más relevantes para ti. El juego funciona igual en cualquier caso."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إذا سمحت بذلك، سترى إعلانات أكثر صلة بك. تعمل اللعبة بالطريقة نفسها في الحالتين."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "允许后，你会看到与你更相关的广告。不允许也不影响游戏。"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

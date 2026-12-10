@@ -184,6 +184,16 @@ jobs:
           shot 16-levels 2 -scene levels
           shot 17-leaderboard 6 -scene leaderboard
           shot 18-welcome 6 -scene welcome
+          # Localized UI: same scenes with another app language.
+          shot L-en-menu 3 -scene menu -AppleLanguages "(en)" -AppleLocale en_US
+          shot L-en-cleared 2 -scene cleared -AppleLanguages "(en)" -AppleLocale en_US
+          shot L-en-settings 2 -scene settings -AppleLanguages "(en)" -AppleLocale en_US
+          shot L-de-over 2 -scene over -AppleLanguages "(de)" -AppleLocale de_DE
+          shot L-es-records 2 -scene records -AppleLanguages "(es)" -AppleLocale es_ES
+          shot L-ar-menu 3 -scene menu -AppleLanguages "(ar)" -AppleLocale ar_SA
+          shot L-ar-newball 2.5 -scene newball -AppleLanguages "(ar)" -AppleLocale ar_SA
+          shot L-zh-menu 3 -scene menu -AppleLanguages "(zh-Hans)" -AppleLocale zh_CN
+          shot L-zh-welcome 6 -scene welcome -AppleLanguages "(zh-Hans)" -AppleLocale zh_CN
           # A burst through level 1 autoplay to catch the padlock opening.
           xcrun simctl terminate "$UDID" com.balllock.app 2>/dev/null || true
           xcrun simctl launch "$UDID" com.balllock.app -scene unlock > /dev/null

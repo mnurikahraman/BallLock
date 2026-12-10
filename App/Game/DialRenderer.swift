@@ -599,7 +599,7 @@ enum DialRenderer {
         case let .boss(pattern):
             titleText = Text("BOSS KİLİDİ")
             titleColor = Palette.miss
-            subtitle = Text(verbatim: "\(pattern) · LEVEL \(level)")
+            subtitle = Text("\(pattern) · LEVEL \(level)")
         case let .newBall(kind, name, hint):
             titleText = Text("YENİ: \(name)")
             subtitle = Text(verbatim: hint)

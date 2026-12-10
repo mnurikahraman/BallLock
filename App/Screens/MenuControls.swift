@@ -185,8 +185,10 @@ private struct TutorialCard: View {
 }
 
 private struct Chevron: View {
+    @Environment(\.layoutDirection) private var layoutDirection
+
     var body: some View {
-        Text(verbatim: "›")
+        Text(verbatim: layoutDirection == .rightToLeft ? "‹" : "›")
             .font(.display(.title))
             .foregroundStyle(Color(hex: 0xFFC83A))
             .shadow(color: Color(hex: 0xFFB400), radius: 5)
