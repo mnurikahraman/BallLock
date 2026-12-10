@@ -146,6 +146,8 @@ final class GameModel {
     private(set) var playerName: String?
     /// Set by debug screenshot scenes so Game Center (off in screenshot runs) does not clear the sample name.
     private var keepsSamplePlayerName = false
+    /// Set by debug screenshot scenes so the consent and tracking prompts never cover a capture.
+    @ObservationIgnored private var skipsAds = false
     private(set) var leaderboardBoard: Leaderboard = .highScore
     private(set) var leaderboardState: LeaderboardState = .loading
     /// Continues used in this run (`AdPolicy.maxRevivesPerRun`).
@@ -235,7 +237,7 @@ final class GameModel {
         await purchases.start { [weak self] owned in self?.adsRemoved = owned }
         adsRemoved = purchases.adsRemoved
         removeAdsPrice = purchases.removeAdsPrice
-        guard !adsRemoved else { return }
+        guard !adsRemoved, !skipsAds else { return }
         await ads.start()
         privacyOptionsRequired = ads.privacyOptionsRequired
     }
@@ -896,6 +898,7 @@ final class GameModel {
     /// Screenshot / demo states chosen with the `-scene <name>` launch argument. Debug builds only;
     /// the sample records are kept in memory for display.
     func applyDebugScene(_ name: String) {
+        skipsAds = true
         progress.highScore = 12_460
         progress.level = 8
         progress.bestLevel = 8
