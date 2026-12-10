@@ -171,7 +171,7 @@ jobs:
           }
           shot warmup 5 && rm shots/warmup.png
           shot 01-splash 0.8
-          shot 02-menu 3 -scene menu
+          shot 02-menu 5 -scene menu
           shot 03-daily-menu 3 -scene daily
           shot 04-game 4 -scene autoplay
           shot 05-newball 2.5 -scene newball
