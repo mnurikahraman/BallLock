@@ -106,6 +106,16 @@ Kullanıcının isteğiyle `mnurikahraman/BallLock` herkese açık yapıldı. B�
 - `app-ads.txt` alan adı kökünde olmalı; `github.io/BallLock` alt yol olduğu için yetmez. AdMob açılınca `mnurikahraman.github.io` deposu ya da kendi alan adı gerekecek.
 - **TestFlight CI işi** önceden yazıldı; Apple hesabı ve telefon hazır olunca yalnızca Secrets eklenecek. Otomatik imza + API anahtarı (Admin rolü), elle tetiklenir.
 
+## 2026-12-10 — Çok dilli, dünya geneli yayın
+
+- **Kullanıcı kararı:** oyun dünya genelinde yayımlanacak. Diller: Türkçe (kaynak), İngilizce, Almanca, İspanyolca, Arapça, Basitleştirilmiş Çince.
+- Metinler `App/Resources/Localizable.xcstrings` içinde (kaynak dil `tr`, 148 anahtar + gün/yıldız sayıları için çoğul biçimler). Katalog `tools/strings_table.py` tablosundan `tools/build_strings.py` ile üretilir; betik her anahtarın `App/` içinde gerçek bir metne karşılık geldiğini denetler. Windows'ta Xcode olmadığı için anahtarlar elle tutuluyor; Xcode'da açılınca katalog yeniden senkronlanabilir.
+- İzleme izni metni `InfoPlist.xcstrings` ile çevrildi. Mağaza metinleri ve Game Center/satın alma adları: `docs/STORE-LISTINGS.md`. İngilizce gizlilik politikası: `docs/PRIVACY-POLICY.en.md` → sitede `/privacy/en/`.
+- Arapça sağdan sola: SwiftUI düzeni kendisi aynalar; kadran (Canvas) aynalanmaz, ibre her dilde aynı yöne döner. Öğretici oklar RTL'de ters çevrilir.
+- Oswald fontunda Arapça ve Çince harf yok; iOS bu harfleri sistem fontuyla gösterir.
+- Çeviriler ana dili olan biri tarafından gözden geçirilmedi; yayından önce özellikle Arapça ve Çince kontrol ettirilmeli.
+- Web sürümü yalnızca Türkçe kaldı.
+
 ## Açık sorular (kullanıcı karar verecek)
 
 1. ~~En düşük iOS sürümü~~ → iOS 17 (karar verildi).

@@ -33,9 +33,9 @@ footer{margin-top:48px;color:var(--mute);font-size:14px}
 """
 
 
-def page(title: str, body: str) -> str:
+def page(title: str, body: str, lang: str = "tr") -> str:
     return f"""<!DOCTYPE html>
-<html lang="tr">
+<html lang="{lang}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -88,6 +88,7 @@ def markdown(md: str) -> str:
 
 def main() -> None:
     policy = (ROOT / "docs" / "PRIVACY-POLICY.md").read_text(encoding="utf-8")
+    policy_en = (ROOT / "docs" / "PRIVACY-POLICY.en.md").read_text(encoding="utf-8")
     pages = {
         "index.html": page("BALL LOCK", f"""
 <h1>BALL <span>LOCK</span></h1>
@@ -95,10 +96,14 @@ def main() -> None:
 <div class="card"><p>Oyun yakında App Store'da.</p>
 <p><a href="privacy/">Gizlilik Politikası</a> · <a href="support/">Destek</a></p></div>
 """),
-        "privacy/index.html": page("BALL LOCK — Gizlilik Politikası", markdown(policy)),
+        "privacy/index.html": page("BALL LOCK — Gizlilik Politikası",
+                                   '<p><a href="en/">English</a></p>' + markdown(policy)),
+        "privacy/en/index.html": page("BALL LOCK — Privacy Policy",
+                                      '<p><a href="../">Türkçe</a></p>' + markdown(policy_en), lang="en"),
         "support/index.html": page("BALL LOCK — Destek", f"""
 <h1>Destek</h1>
 <p>Soru, hata bildirimi ya da öneri için e-posta gönder: <a href="mailto:{CONTACT}">{CONTACT}</a></p>
+<p lang="en"><em>Support in English: email <a href="mailto:{CONTACT}">{CONTACT}</a>. Privacy policy: <a href="../privacy/en/">English</a>.</em></p>
 <h2>Sık sorulanlar</h2>
 <ul>
 <li><strong>"Reklamsız" satın alımım görünmüyor.</strong> Ayarlar → "SATIN ALIMLARI GERİ YÜKLE" düğmesine dokun. Aynı Apple kimliğiyle giriş yapmış olmalısın.</li>

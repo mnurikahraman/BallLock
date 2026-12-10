@@ -4,7 +4,7 @@ name: Site (GitHub Pages)
 on:
   push:
     branches: [main]
-    paths: ["docs/PRIVACY-POLICY.md", "tools/build_site.py", ".github/workflows/pages.yml"]
+    paths: ["docs/PRIVACY-POLICY.md", "docs/PRIVACY-POLICY.en.md", "tools/build_site.py", ".github/workflows/pages.yml"]
   workflow_dispatch:
 
 permissions:

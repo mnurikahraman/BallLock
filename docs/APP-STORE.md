@@ -37,6 +37,8 @@ Game Center'a giriş isteğe bağlıdır; giriş yapılmazsa skorlar yalnızca c
 
 ## Mağaza metinleri (tr)
 
+Diğer diller (en, de, es, ar, zh-Hans): `docs/STORE-LISTINGS.md`.
+
 - **Ad:** BALL LOCK (App Store'da ad çakışması hesap açılınca App Store Connect'te kontrol edilir; doluysa "BALL LOCK: Kasa Kilidi")
 - **Alt başlık (30):** Tek dokunuşla kasayı aç
 - **Kategori:** Oyunlar → Arcade (ikincil: Bulmaca)
