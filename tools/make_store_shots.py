@@ -22,7 +22,7 @@ SHOTS = [
     ("09-theme", "HER 10 LEVELDE", "YENİ BİR KASA"),
     ("03-daily-menu", "GÜNLÜK KİLİT", "Her gün yeni kilit, serini koru"),
     ("17-leaderboard", "LİDER TABLOSU", "Dünyayla yarış"),
-    ("16-levels", "100+ LEVEL", "Yıldızların hepsini topla"),
+    ("12-cleared", "KİLİDİ AÇ", "Yıldızları topla, rekoru kır"),
 ]
 
 

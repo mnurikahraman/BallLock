@@ -181,7 +181,7 @@ jobs:
           shot 13-gameover 2 -scene over
           shot 14-records 2 -scene records
           shot 15-settings 2 -scene settings
-          shot 16-levels 2 -scene levels
+          shot 16-levels 4 -scene levels
           shot 17-leaderboard 6 -scene leaderboard
           shot 18-welcome 6 -scene welcome
           # Localized UI: same scenes with another app language.
