@@ -125,7 +125,7 @@ jobs:
     needs: core
     if: github.event_name == 'workflow_dispatch' && inputs.screenshots
     runs-on: macos-26
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5
       - name: Select latest Xcode
@@ -198,6 +198,14 @@ jobs:
           shot L-ar-newball 2.5 -scene newball -AppleLanguages "(ar)" -AppleLocale ar_SA
           shot L-zh-menu 3 -scene menu -AppleLanguages "(zh-Hans)" -AppleLocale zh_CN
           shot L-zh-welcome 6 -scene welcome -AppleLanguages "(zh-Hans)" -AppleLocale zh_CN
+          # Store screenshot sources for each listing language (S-<lang>-<scene>).
+          for pair in "en en_US" "de de_DE" "es es_ES" "ar ar_SA" "zh-Hans zh_CN"; do
+            set -- $pair; lang=$1; loc=$2
+            for spec in autoplay:4 autoplay:5.5 autoplay:7 cleared:2 specials:6 boss:6 theme:5 daily:3 leaderboard:6; do
+              scene=${spec%%:*}; wait=${spec##*:}
+              shot "S-$lang-$scene-$wait" "$wait" -scene "$scene" -AppleLanguages "($lang)" -AppleLocale "$loc"
+            done
+          done
           # A burst through level 1 autoplay to catch the padlock opening.
           xcrun simctl terminate "$UDID" com.balllock.app 2>/dev/null || true
           xcrun simctl launch "$UDID" com.balllock.app -AppleLanguages "(tr)" -AppleLocale tr_TR -scene unlock > /dev/null
