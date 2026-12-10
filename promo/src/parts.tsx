@@ -95,8 +95,10 @@ export const Phone: React.FC<{
   children: React.ReactNode;
   style?: React.CSSProperties;
 }> = ({ width, children, style }) => {
-  const h = width * (2868 / 1320) + width * 0.06;
   const bezel = width * 0.03;
+  // Frame height follows the screen's own aspect so screenshots are not cropped.
+  const inner = bezel * 1.6;
+  const h = (width - inner * 2) * (2868 / 1320) + inner * 2;
   const radius = width * 0.14;
   return (
     <div

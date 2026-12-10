@@ -104,24 +104,86 @@ const Panorama: React.FC<{ index: number }> = ({ index }) => {
   );
 };
 
-export const StoreShot: React.FC<StoreShotProps> = ({ index, shot, line1, line2, tilt, zoom, badge }) => {
-  const { width: W } = useVideoConfig();
-  const pw = W * 0.8;
-  const ph = pw * (2868 / 1320) + pw * 0.06;
-  const phoneTop = 760;
+/** Glossy game ball with a highlight and coloured glow. */
+const Ball: React.FC<{ x: number; y: number; d: number; color: string; blur?: number }> = ({ x, y, d, color, blur = 0 }) => (
+  <div
+    style={{
+      position: "absolute",
+      left: x - d / 2,
+      top: y - d / 2,
+      width: d,
+      height: d,
+      borderRadius: "50%",
+      background: `radial-gradient(circle at 34% 30%, #ffffff 0%, ${color} 22%, ${color} 55%, #120008 100%)`,
+      boxShadow: `0 0 ${d * 0.6}px ${color}, 0 ${d * 0.15}px ${d * 0.3}px rgba(0,0,0,0.5)`,
+      filter: blur ? `blur(${blur}px)` : undefined,
+    }}
+  />
+);
+
+const BALL_SETS: { x: number; y: number; d: number; c: string; blur?: number }[][] = [
+  [{ x: 0.1, y: 0.42, d: 150, c: "#FF2D4B" }, { x: 0.92, y: 0.6, d: 110, c: "#FF2D4B" }, { x: 0.86, y: 0.3, d: 60, c: "#FF2D4B", blur: 3 }],
+  [{ x: 0.9, y: 0.4, d: 140, c: "#FFC21F" }, { x: 0.08, y: 0.68, d: 120, c: "#FF2D4B" }, { x: 0.15, y: 0.3, d: 56, c: "#FFC21F", blur: 3 }],
+  [{ x: 0.1, y: 0.4, d: 140, c: "#FFC21F" }, { x: 0.9, y: 0.52, d: 120, c: "#5FD8FF" }, { x: 0.12, y: 0.75, d: 90, c: "#2A2A3A" }],
+  [{ x: 0.9, y: 0.36, d: 140, c: "#B04DFF" }, { x: 0.1, y: 0.62, d: 120, c: "#FF2D4B" }, { x: 0.84, y: 0.78, d: 64, c: "#B04DFF", blur: 3 }],
+  [{ x: 0.1, y: 0.4, d: 140, c: "#B04DFF" }, { x: 0.9, y: 0.66, d: 120, c: "#FF2D4B" }, { x: 0.9, y: 0.3, d: 60, c: "#FFC21F", blur: 3 }],
+  [{ x: 0.9, y: 0.42, d: 140, c: "#FF2D4B" }, { x: 0.09, y: 0.6, d: 120, c: "#FFC21F" }, { x: 0.14, y: 0.32, d: 56, c: "#FF2D4B", blur: 3 }],
+  [{ x: 0.1, y: 0.44, d: 140, c: "#FFC21F" }, { x: 0.9, y: 0.62, d: 120, c: "#FF2D4B" }, { x: 0.88, y: 0.3, d: 60, c: "#FFC21F", blur: 3 }],
+];
+
+export const StoreShot: React.FC<StoreShotProps> = ({ index, shot, line1, line2, tilt, badge }) => {
+  const { width: W, height: H } = useVideoConfig();
+  const pw = W * 0.66;
+  const ph = (pw - pw * 0.096) * (2868 / 1320) + pw * 0.096;
+  const phoneTop = 700;
+  const cx = W / 2;
+  const cy = phoneTop + ph / 2;
   const src = staticFile(`hires/${shot}.jpg`);
-  // Screen area inside the phone frame (bezel 3% + inner 1.8%).
-  const inset = pw * 0.03 + pw * 0.018;
-  const screenW = pw - inset * 2;
-  const screenH = ph - inset * 2;
-  const zd = zoom ? zoom.d * screenW * 1.35 : 0;
   return (
     <AbsoluteFill>
       <Panorama index={index} />
+      {/* Light rays behind the phone */}
       <div
         style={{
           position: "absolute",
-          top: 150,
+          left: cx - H * 0.6,
+          top: cy - H * 0.6,
+          width: H * 1.2,
+          height: H * 1.2,
+          borderRadius: "50%",
+          background:
+            "repeating-conic-gradient(from 0deg, rgba(255,220,120,0.16) 0deg 6deg, transparent 6deg 18deg)",
+          maskImage: "radial-gradient(circle, black 10%, transparent 55%)",
+          WebkitMaskImage: "radial-gradient(circle, black 10%, transparent 55%)",
+        }}
+      />
+      <div
+        style={{
+          position: "absolute",
+          left: cx - pw * 0.9,
+          top: cy - pw * 0.9,
+          width: pw * 1.8,
+          height: pw * 1.8,
+          borderRadius: "50%",
+          background: "radial-gradient(circle, rgba(56,225,255,0.45) 0%, rgba(56,225,255,0.12) 40%, transparent 68%)",
+        }}
+      />
+      {/* Floor glow under the phone */}
+      <div
+        style={{
+          position: "absolute",
+          left: cx - pw * 0.7,
+          top: phoneTop + ph - 40,
+          width: pw * 1.4,
+          height: 150,
+          borderRadius: "50%",
+          background: "radial-gradient(ellipse, rgba(56,225,255,0.75) 0%, rgba(56,225,255,0.2) 45%, transparent 70%)",
+        }}
+      />
+      <div
+        style={{
+          position: "absolute",
+          top: 140,
           width: W,
           textAlign: "center",
           fontFamily: FONT,
@@ -129,67 +191,32 @@ export const StoreShot: React.FC<StoreShotProps> = ({ index, shot, line1, line2,
           lineHeight: 1.04,
         }}
       >
-        <div style={{ fontSize: 120, color: INK, textShadow: "0 0 30px rgba(56,225,255,0.6), 0 6px 0 rgba(0,0,0,0.5)" }}>
+        <div style={{ fontSize: 112, color: INK, textShadow: "0 0 30px rgba(56,225,255,0.6), 0 6px 0 rgba(0,0,0,0.5)" }}>
           {line1}
         </div>
-        <div
-          style={{
-            fontSize: 176,
-            color: GOLD,
-            textShadow: "0 0 40px rgba(255,190,40,0.85), 0 9px 0 #7A3A00",
-          }}
-        >
+        <div style={{ fontSize: 168, color: GOLD, textShadow: "0 0 40px rgba(255,190,40,0.85), 0 9px 0 #7A3A00" }}>
           {line2}
         </div>
       </div>
-      <Phone
-        width={pw}
-        style={{
-          left: (W - pw) / 2,
-          top: phoneTop,
-          rotate: `${tilt}deg`,
-        }}
-      >
+      <Phone width={pw} style={{ left: (W - pw) / 2, top: phoneTop, rotate: `${tilt}deg` }}>
         <Img src={src} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
       </Phone>
-      {zoom ? (
-        <div
-          style={{
-            position: "absolute",
-            width: zd,
-            height: zd,
-            top: phoneTop + inset + zoom.y * screenH - zd / 2 + 40,
-            left: zoom.side === "left" ? -zd * 0.12 : W - zd * 0.88,
-            borderRadius: "50%",
-            overflow: "hidden",
-            border: `10px solid ${GOLD}`,
-            boxShadow: "0 0 80px rgba(255,190,40,0.8), 0 40px 80px rgba(0,0,0,0.6)",
-          }}
-        >
-          <Img
-            src={src}
-            style={{
-              position: "absolute",
-              width: 1320 * (zd / (zoom.d * 1320)),
-              left: zd / 2 - zoom.x * 1320 * (zd / (zoom.d * 1320)),
-              top: zd / 2 - zoom.y * 2868 * (zd / (zoom.d * 1320)),
-            }}
-          />
-        </div>
-      ) : null}
+      {BALL_SETS[index % BALL_SETS.length].map((b, i) => (
+        <Ball key={i} x={b.x * W} y={b.y * H} d={b.d} color={b.c} blur={b.blur} />
+      ))}
       {badge ? (
         <div
           style={{
             position: "absolute",
-            top: phoneTop + 120,
-            right: 50,
-            padding: "18px 40px",
+            top: phoneTop + 60,
+            right: 40,
+            padding: "20px 44px",
             borderRadius: 60,
             background: "linear-gradient(135deg,#FFE27A,#FFB020)",
             color: "#3A1A00",
             fontFamily: FONT,
             fontWeight: 700,
-            fontSize: 64,
+            fontSize: 66,
             rotate: "8deg",
             boxShadow: "0 0 50px rgba(255,190,40,0.8), 0 16px 30px rgba(0,0,0,0.5)",
           }}
