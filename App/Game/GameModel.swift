@@ -237,6 +237,10 @@ final class GameModel {
         await purchases.start { [weak self] owned in self?.adsRemoved = owned }
         adsRemoved = purchases.adsRemoved
         removeAdsPrice = purchases.removeAdsPrice
+        #if DEBUG
+        // CI captures pass -noAds so the consent and tracking prompts never cover a screenshot.
+        if ProcessInfo.processInfo.arguments.contains("-noAds") { skipsAds = true }
+        #endif
         guard !adsRemoved, !skipsAds else { return }
         await ads.start()
         privacyOptionsRequired = ads.privacyOptionsRequired

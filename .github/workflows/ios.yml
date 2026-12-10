@@ -163,8 +163,8 @@ jobs:
             xcrun simctl terminate "$UDID" com.balllock.app 2>/dev/null || true
             # Turkish unless the shot passes its own -AppleLanguages.
             case " $* " in
-              *AppleLanguages*) xcrun simctl launch "$UDID" com.balllock.app "$@" > /dev/null ;;
-              *) xcrun simctl launch "$UDID" com.balllock.app -AppleLanguages "(tr)" -AppleLocale tr_TR "$@" > /dev/null ;;
+              *AppleLanguages*) xcrun simctl launch "$UDID" com.balllock.app -noAds YES "$@" > /dev/null ;;
+              *) xcrun simctl launch "$UDID" com.balllock.app -noAds YES -AppleLanguages "(tr)" -AppleLocale tr_TR "$@" > /dev/null ;;
             esac
             sleep "$wait"
             xcrun simctl io "$UDID" screenshot "shots/$name.png" > /dev/null
@@ -208,14 +208,14 @@ jobs:
           done
           # A burst through level 1 autoplay to catch the padlock opening.
           xcrun simctl terminate "$UDID" com.balllock.app 2>/dev/null || true
-          xcrun simctl launch "$UDID" com.balllock.app -AppleLanguages "(tr)" -AppleLocale tr_TR -scene unlock > /dev/null
+          xcrun simctl launch "$UDID" com.balllock.app -noAds YES -AppleLanguages "(tr)" -AppleLocale tr_TR -scene unlock > /dev/null
           sleep 2
           for i in $(seq -w 1 24); do
             xcrun simctl io "$UDID" screenshot "shots/unlock-$i.png" > /dev/null
             sleep 0.25
           done
           xcrun simctl terminate "$UDID" com.balllock.app 2>/dev/null || true
-          xcrun simctl launch "$UDID" com.balllock.app -AppleLanguages "(tr)" -AppleLocale tr_TR -scene unlock > /dev/null
+          xcrun simctl launch "$UDID" com.balllock.app -noAds YES -AppleLanguages "(tr)" -AppleLocale tr_TR -scene unlock > /dev/null
           xcrun simctl io "$UDID" recordVideo --codec h264 --force gameplay.mp4 &
           REC=$!
           sleep 25
