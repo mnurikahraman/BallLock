@@ -19,11 +19,17 @@ protocol AdServing: AnyObject {
     func presentPrivacyOptions() async
 }
 
-/// Ad unit ids. These are Google's public test ids: they must be replaced with the AdMob
-/// account's own ids (and `GADApplicationIdentifier` in Support/Info.plist) before release.
+/// Ad unit ids. Debug builds use Google's public test ids so development never serves
+/// (or clicks) real ads; Release builds use the BALL LOCK units of the AdMob account.
+/// The app id is `GADApplicationIdentifier` in Support/Info.plist.
 enum AdUnits {
+    #if DEBUG
     static let interstitial = "ca-app-pub-3940256099942544/4411468910"
     static let rewarded = "ca-app-pub-3940256099942544/1712485313"
+    #else
+    static let interstitial = "ca-app-pub-1662369870489784/6949875436"
+    static let rewarded = "ca-app-pub-1662369870489784/4790615954"
+    #endif
 }
 
 private let adLog = Logger(subsystem: "com.balllock.app", category: "ads")

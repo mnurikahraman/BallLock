@@ -7,7 +7,7 @@ Aşama 5'in mağaza tarafı. Kod tarafı: `App/Services/` (reklam, satın alma, 
 | # | Engel | Ne yapılacak |
 |---|---|---|
 | 1 | **Apple Developer Program** üyeliği yok (yıllık 99 $) | Üyelik açılınca Team ID `project.yml` → `DEVELOPMENT_TEAM`. Bundle id `com.balllock.app` App Store Connect'te oluşturulur |
-| 2 | **AdMob hesabı** yok | AdMob'da uygulama ve iki reklam birimi (geçiş, ödüllü) açılır. `Support/Info.plist` → `GADApplicationIdentifier` ve `App/Services/AdService.swift` → `AdUnits` gerçek kimliklerle değiştirilir. Şu an Google'ın **test** kimlikleri var: test kimliğiyle yayına çıkılmaz |
+| 2 | ~~AdMob hesabı~~ ✅ | 2026-12-10: AdMob'da iOS uygulaması "BALL LOCK" (`ca-app-pub-1662369870489784~1833280128`, Info.plist) ve iki birim açıldı: geçiş "Oyun bitti gecis" `…/6949875436`, ödüllü "Devam hakki" (ödül: 1 Can) `…/4790615954`. Release bu kimlikleri, Debug Google'ın test kimliklerini kullanır (`AdUnits`). Mağaza bağlantısı uygulama yayımlanınca AdMob'da eklenir; o zamana kadar AdMob uygulamayı "İnceleme gerekli / sınırlı reklam" gösterir |
 | 3 | **AdMob gizlilik mesajları** | AdMob → Gizlilik ve mesajlaşma: GDPR (AB/BK) onay mesajı ve isteğe bağlı IDFA açıklama mesajı yayımlanır. Uygulama UMP ile bunları otomatik gösterir |
 | 4 | **app-ads.txt** | AdMob'un verdiği satır, geliştirici web sitesinin kök dizinine konur (destek URL'si ile aynı alan adı) |
 | 5 | **Uygulama içi satın alma** | App Store Connect'te `com.balllock.app.removeads` (Non-Consumable, "Reklamsız") oluşturulur; fiyat önerisi: Tier ≈ 79,99 TL / 1,99 $ |

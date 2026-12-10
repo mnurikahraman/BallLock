@@ -5,7 +5,7 @@
 	<!-- Merged with the build settings' generated Info.plist (GENERATE_INFOPLIST_FILE). -->
 	<!-- Google's public TEST AdMob app id: replace with the account's own id before release. -->
 	<key>GADApplicationIdentifier</key>
-	<string>ca-app-pub-3940256099942544~1458002511</string>
+	<string>ca-app-pub-1662369870489784~1833280128</string>
 	<key>NSUserTrackingUsageDescription</key>
 	<string>İzin verirsen sana daha ilgili reklamlar gösterilir. İzin vermesen de oyun aynen çalışır.</string>
 	<key>SKAdNetworkItems</key>
