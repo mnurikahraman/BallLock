@@ -1,8 +1,8 @@
 # BALL LOCK — Gizlilik Politikası
 
-_Son güncelleme: 6 Aralık 2026 · Taslak: yayımlamadan önce geliştirici adı, iletişim e-postası ve adres eklenmeli; bir hukukçuya gösterilmesi önerilir._
+_Son güncelleme: 10 Aralık 2026_
 
-BALL LOCK ("oyun"), [geliştirici adı] tarafından yayımlanır. Bu metin, oyunun hangi verileri hangi amaçla işlediğini açıklar (6698 sayılı KVKK ve AB GDPR kapsamında).
+BALL LOCK ("oyun"), Nuri Kahraman tarafından yayımlanır (veri sorumlusu). Bu metin, oyunun hangi verileri hangi amaçla işlediğini açıklar (6698 sayılı KVKK ve AB GDPR kapsamında).
 
 ## Oyunun kendisi
 
@@ -32,7 +32,7 @@ Oyun 13 yaş altındaki çocuklara yönelik değildir ve bilerek çocuklardan ki
 
 ## Hakların
 
-KVKK madde 11 ve GDPR kapsamındaki hakların (bilgi alma, düzeltme, silme, itiraz) için: [iletişim e-postası]. Oyunun kendisi kişisel veri saklamadığından, reklam verileriyle ilgili talepler için Google'ın araçları da kullanılabilir.
+KVKK madde 11 ve GDPR kapsamındaki hakların (bilgi alma, düzeltme, silme, itiraz) için: nuriikahramann@gmail.com. Oyunun kendisi kişisel veri saklamadığından, reklam verileriyle ilgili talepler için Google'ın araçları da kullanılabilir.
 
 ## Değişiklikler
 
