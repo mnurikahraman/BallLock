@@ -144,6 +144,8 @@ final class GameModel {
     private(set) var showingAd = false
     /// Game Center nickname, nil while signed out.
     private(set) var playerName: String?
+    /// Set by debug screenshot scenes so Game Center (off in screenshot runs) does not clear the sample name.
+    private var keepsSamplePlayerName = false
     private(set) var leaderboardBoard: Leaderboard = .highScore
     private(set) var leaderboardState: LeaderboardState = .loading
     /// Continues used in this run (`AdPolicy.maxRevivesPerRun`).
@@ -223,9 +225,9 @@ final class GameModel {
     func startServices() async {
         guard !servicesStarted else { return }
         servicesStarted = true
-        playerName = leaderboards.playerName
+        if !keepsSamplePlayerName { playerName = leaderboards.playerName }
         leaderboards.authenticate { [weak self] name in
-            guard let self else { return }
+            guard let self, !keepsSamplePlayerName else { return }
             let changed = playerName != name
             playerName = name
             if changed, sheet == .leaderboard { loadLeaderboard() }
@@ -955,9 +957,11 @@ final class GameModel {
             openSheet(.levels)
         case "welcome":
             playerName = "KilitUstası"
+            keepsSamplePlayerName = true
             openSheet(.welcome)
         case "leaderboard":
             playerName = "KilitUstası"
+            keepsSamplePlayerName = true
             let names = ["NeonAvcı", "ŞimşekParmak", "Kasa_Kıran", "TopKralı", "İbreUstası", "GeceKuşu", "AltınAnahtar", "KilitUstası", "Hızlı_Ali", "Mavişİbre"]
             let rows = names.enumerated().map { index, name in
                 LeaderboardRow(rank: index + 1, name: name, score: 48_200 - index * 3_150 - index * index * 90, isLocalPlayer: name == "KilitUstası")

@@ -99,6 +99,13 @@ Kullanıcının isteğiyle `mnurikahraman/BallLock` herkese açık yapıldı. B�
 - Hile önlemi yok: skorlar tarayıcıdan geliyor. Arkadaşlar arası test için kabul edildi; iOS sürümünde Game Center kalıyor.
 - Sayfa claude.ai dışında açılırsa (yerel dosya) ortak tablo yerine "yalnızca Claude'da çalışır" notu ve kendi rekorların gösterilir.
 
+## 2026-12-10 — Gizlilik sitesi ve TestFlight hazırlığı
+
+- **Geliştirici / veri sorumlusu:** Nuri Kahraman; iletişim nuriikahramann@gmail.com (kullanıcı verdi, herkese açık yayımlanmasını onayladı).
+- **Site GitHub Pages'te** (`mnurikahraman.github.io/BallLock`): ana sayfa, gizlilik, destek. Gizlilik sayfası `docs/PRIVACY-POLICY.md`'den üretilir, ikisi ayrışmaz.
+- `app-ads.txt` alan adı kökünde olmalı; `github.io/BallLock` alt yol olduğu için yetmez. AdMob açılınca `mnurikahraman.github.io` deposu ya da kendi alan adı gerekecek.
+- **TestFlight CI işi** önceden yazıldı; Apple hesabı ve telefon hazır olunca yalnızca Secrets eklenecek. Otomatik imza + API anahtarı (Admin rolü), elle tetiklenir.
+
 ## Açık sorular (kullanıcı karar verecek)
 
 1. ~~En düşük iOS sürümü~~ → iOS 17 (karar verildi).

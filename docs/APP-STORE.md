@@ -12,9 +12,9 @@ Aşama 5'in mağaza tarafı. Kod tarafı: `App/Services/` (reklam, satın alma, 
 | 4 | **app-ads.txt** | AdMob'un verdiği satır, geliştirici web sitesinin kök dizinine konur (destek URL'si ile aynı alan adı) |
 | 5 | **Uygulama içi satın alma** | App Store Connect'te `com.balllock.app.removeads` (Non-Consumable, "Reklamsız") oluşturulur; fiyat önerisi: Tier ≈ 79,99 TL / 1,99 $ |
 | 6 | **Game Center** | App Store Connect'te Game Center açılır, üç liderlik tablosu aynı kimliklerle oluşturulur (aşağıda) |
-| 7 | **Gizlilik politikası URL'si** | `docs/PRIVACY-POLICY.md` metni herkese açık bir adreste yayımlanır (ör. GitHub Pages) |
+| 7 | ~~Gizlilik politikası URL'si~~ ✅ | Yayında (2026-12-10): gizlilik https://mnurikahraman.github.io/BallLock/privacy/ · destek https://mnurikahraman.github.io/BallLock/support/ · `docs/PRIVACY-POLICY.md` değişince `pages.yml` siteyi yeniden kurar (`tools/build_site.py`) |
 | 8 | **Ekran görüntüleri** | 6,9" (1320 × 2868) iPhone görüntüleri. CI `screenshots` işi artık önce iPhone Pro Max simülatörünü seçer |
-| 9 | **TestFlight** | Hesap açılınca CI'a imzalı arşiv + yükleme işi eklenir (App Store Connect API anahtarı GitHub Secrets'ta; anahtar repoya girmez) |
+| 9 | **TestFlight** | CI işi hazır (`ios.yml` → `testflight`, elle çalıştırılır). Eksik: aşağıdaki dört GitHub Secret |
 
 ## Gelir modeli (karar: 2026-12-06)
 
@@ -85,3 +85,20 @@ AdMob nedeniyle aşağıdakiler beyan edilir (Google'ın güncel rehberiyle son 
 ## İkon
 
 `tools/make_icon.py` (Pillow) ikonu kodla çizer → `App/Resources/Assets.xcassets/AppIcon.appiconset/AppIcon.png` (1024 × 1024, saydamlık yok). Değiştirmek için betiği düzenleyip yeniden çalıştır.
+
+## TestFlight (CI)
+
+`ios.yml` içindeki `testflight` işi Release sürümünü imzalayıp App Store Connect'e yükler. Yalnızca elle çalışır: Actions → "iOS build & test" → Run workflow → `testflight` işaretli. Yapı numarası CI çalışma numarasıdır; sürüm `project.yml` → `MARKETING_VERSION`.
+
+İmza otomatik yönetilir (sertifika ve profil Apple'ın bulutunda); bunun için API anahtarının **Admin** rolünde olması gerekir.
+
+GitHub → depo → Settings → Secrets and variables → Actions → New repository secret:
+
+| Secret | Nereden |
+|---|---|
+| `APPLE_TEAM_ID` | developer.apple.com → Membership details → Team ID |
+| `ASC_KEY_ID` | App Store Connect → Kullanıcılar ve Erişim → Entegrasyonlar → App Store Connect API → anahtarın Key ID'si |
+| `ASC_ISSUER_ID` | Aynı sayfanın üstündeki Issuer ID |
+| `ASC_KEY_P8` | İndirilen `AuthKey_XXXX.p8` dosyasının **bütün metni** (BEGIN/END satırları dahil) |
+
+`.p8` dosyası repoya, sohbete ya da log'a girmez; yalnızca Secrets'ta durur. İş bittiğinde runner'daki kopyayı siler.
