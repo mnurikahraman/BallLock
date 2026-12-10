@@ -1,0 +1,13 @@
+node_modules
+dist
+.DS_Store
+.env
+
+# Ignore the output video from Git but not videos you import into src/.
+out
+
+# Generated media (rebuild: copy from CI shots, scripts/make_music.py)
+public/gameplay.mp4
+public/shots/
+public/music.wav
+public/sfx-*.wav
